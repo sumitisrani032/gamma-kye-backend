@@ -1,0 +1,32 @@
+ARG RUBY_VERSION=3.3.7
+FROM docker.io/library/ruby:$RUBY_VERSION-slim
+
+# Install dependencies
+RUN apt-get update -qq && \
+    apt-get install --no-install-recommends -y \
+    build-essential \
+    libpq-dev \
+    git \
+    curl \
+    libyaml-dev \
+    pkg-config \
+    postgresql-client && \
+    rm -rf /var/lib/apt/lists /var/cache/apt/archives
+
+WORKDIR /app
+
+# Install bundler
+RUN gem install bundler
+
+# Copy Gemfile for dependency installation
+COPY Gemfile Gemfile.lock ./
+
+RUN bundle install
+
+COPY . .
+
+ENTRYPOINT ["./bin/docker-entrypoint"]
+
+EXPOSE 3000
+
+CMD ["rails", "server", "-b", "0.0.0.0"]

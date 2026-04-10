@@ -1,0 +1,45 @@
+# Ignore bundler config.
+/.bundle
+
+# Ignore all environment files.
+/.env*
+
+# Ignore all logfiles and tempfiles.
+/log/*
+/tmp/*
+!/log/.keep
+!/tmp/.keep
+
+# Ignore pidfiles, but keep the directory.
+/tmp/pids/*
+!/tmp/pids/
+!/tmp/pids/.keep
+
+# Ignore storage (uploaded files in development and any SQLite databases).
+/storage/*
+!/storage/.keep
+/tmp/storage/*
+!/tmp/storage/
+!/tmp/storage/.keep
+
+# Ignore master key and credentials keys.
+/config/master.key
+/config/credentials/*.key
+
+# Ignore Kamal files.
+/config/deploy*.yml
+/.kamal
+
+# Ignore IDE/editor files.
+/.idea
+/.vscode
+*.swp
+*.swo
+*~
+
+# Ignore OS files.
+.DS_Store
+Thumbs.db
+
+# Ignore vendor bundle.
+/vendor/bundle
