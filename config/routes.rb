@@ -4,7 +4,9 @@ Rails.application.routes.draw do
 
   namespace :api do
     namespace :v1 do
-      resource :tenant, only: [:show]
+      resource :tenant, only: [:show] do
+        get :check, on: :collection
+      end
 
       namespace :auth do
         post "register/tenant", to: "registrations#create_tenant"
