@@ -1,9 +1,34 @@
-# This file should ensure the existence of records required to run the application in every environment (production,
-# development, test). The code here should be idempotent so that it can be executed at any point in every environment.
-# The data can then be loaded with the bin/rails db:seed command (or created alongside the database with db:setup).
-#
-# Example:
-#
-#   ["Action", "Comedy", "Drama", "Horror"].each do |genre_name|
-#     MovieGenre.find_or_create_by!(name: genre_name)
-#   end
+# Seed tenants for development
+
+tenants = [
+  {
+    name: "Acme Corporation",
+    subdomain: "acme",
+    domain: "acme.hrms.com",
+    status: "active",
+    plan: "enterprise",
+    settings: { timezone: "America/New_York", locale: "en" }
+  },
+  {
+    name: "Globex Industries",
+    subdomain: "globex",
+    domain: "globex.hrms.com",
+    status: "active",
+    plan: "professional",
+    settings: { timezone: "America/Chicago", locale: "en" }
+  },
+  {
+    name: "Initech",
+    subdomain: "initech",
+    status: "trial",
+    plan: "starter",
+    settings: { timezone: "America/Los_Angeles", locale: "en" }
+  }
+]
+
+tenants.each do |attrs|
+  tenant = Tenant.find_or_initialize_by(subdomain: attrs[:subdomain])
+  tenant.assign_attributes(attrs)
+  tenant.save!
+  puts "Tenant '#{tenant.name}' (#{tenant.subdomain}) — #{tenant.status}/#{tenant.plan}"
+end
