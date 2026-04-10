@@ -1,5 +1,5 @@
 class Current < ActiveSupport::CurrentAttributes
-  attribute :tenant
+  attribute :tenant, :user
 
   def tenant=(tenant)
     super
