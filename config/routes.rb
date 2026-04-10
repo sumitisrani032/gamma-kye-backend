@@ -5,6 +5,14 @@ Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
       resource :tenant, only: [:show]
+
+      namespace :auth do
+        post "register/tenant", to: "registrations#create_tenant"
+        post "register/user", to: "registrations#create_user"
+        post "login", to: "sessions#create"
+        post "refresh", to: "sessions#refresh"
+        delete "logout", to: "sessions#destroy"
+      end
     end
   end
 end

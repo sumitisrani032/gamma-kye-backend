@@ -1,5 +1,5 @@
 class TenantResolver
-  EXCLUDED_PATHS = %w[/up].freeze
+  EXCLUDED_PATHS = %w[/up /api/v1/auth/register/tenant].freeze
   CACHE_TTL = 300 # 5 minutes
 
   def initialize(app)

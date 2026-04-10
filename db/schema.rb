@@ -10,10 +10,26 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_10_072930) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_10_085352) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
+
+  create_table "refresh_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.string "ip_address"
+    t.datetime "revoked_at"
+    t.uuid "tenant_id", null: false
+    t.string "token_digest", null: false
+    t.datetime "updated_at", null: false
+    t.string "user_agent"
+    t.uuid "user_id", null: false
+    t.index ["expires_at"], name: "index_refresh_tokens_on_expires_at"
+    t.index ["tenant_id"], name: "index_refresh_tokens_on_tenant_id"
+    t.index ["token_digest"], name: "index_refresh_tokens_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_refresh_tokens_on_user_id"
+  end
 
   create_table "tenants", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
@@ -29,4 +45,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_10_072930) do
     t.index ["status"], name: "index_tenants_on_status"
     t.index ["subdomain"], name: "index_tenants_on_subdomain", unique: true
   end
+
+  create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "email", limit: 255, null: false
+    t.string "first_name", limit: 100, null: false
+    t.datetime "last_login_at"
+    t.string "last_name", limit: 100, null: false
+    t.boolean "mfa_enabled", default: false, null: false
+    t.string "mfa_secret", limit: 255
+    t.string "password_digest", limit: 255, null: false
+    t.string "role", default: "employee", null: false
+    t.string "status", default: "active", null: false
+    t.uuid "tenant_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["status"], name: "index_users_on_status"
+    t.index ["tenant_id", "email"], name: "index_users_on_tenant_id_and_email", unique: true
+    t.index ["tenant_id"], name: "index_users_on_tenant_id"
+  end
+
+  add_foreign_key "refresh_tokens", "tenants"
+  add_foreign_key "refresh_tokens", "users"
+  add_foreign_key "users", "tenants"
 end
