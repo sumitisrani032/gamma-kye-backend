@@ -46,6 +46,7 @@ services:
       RAILS_ENV: development
       DB_HOST: db
       REDIS_URL: redis://redis:6379/0
+      BASE_DOMAIN: lvh.me
 
 volumes:
   postgres_data:
