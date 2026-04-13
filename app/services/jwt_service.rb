@@ -18,30 +18,8 @@ class JwtService
     def decode(token)
       decoded = JWT.decode(token, secret_key, true, { algorithm: "HS256" })
       decoded.first.with_indifferent_access
-    rescue JWT::ExpiredSignature
+    rescue JWT::ExpiredSignature, JWT::DecodeError
       nil
-    rescue JWT::DecodeError
-      nil
-    end
-
-    def generate_refresh_token(user, request: nil)
-      raw_token = SecureRandom.hex(32)
-      token_digest = Digest::SHA256.hexdigest(raw_token)
-
-      refresh_token = user.refresh_tokens.create!(
-        tenant: user.tenant,
-        token_digest: token_digest,
-        expires_at: REFRESH_TOKEN_EXPIRY.from_now,
-        ip_address: request&.remote_ip,
-        user_agent: request&.user_agent
-      )
-
-      { raw_token: raw_token, record: refresh_token }
-    end
-
-    def find_refresh_token(raw_token)
-      token_digest = Digest::SHA256.hexdigest(raw_token)
-      RefreshToken.find_by(token_digest: token_digest)
     end
 
     private
