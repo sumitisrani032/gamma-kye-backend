@@ -1,93 +1,45 @@
 module Api
   module V1
     module Auth
-      class SessionsController < ApplicationController
+      class SessionsController < Api::BaseController
         skip_before_action :authenticate_user!, only: [:create, :refresh]
 
-        # POST /api/v1/auth/login
         def create
-          user = User.find_by(email: params[:email]&.downcase)
+          result = AuthenticationService.login(
+            email: params[:email],
+            password: params[:password],
+            request: request
+          )
 
-          unless user&.authenticate(params[:password])
-            return render json: { error: "Invalid email or password" }, status: :unauthorized
-          end
-
-          unless user.active_for_auth?
-            return render json: { error: "Account is #{user.status}" }, status: :forbidden
-          end
-
-          user.update_column(:last_login_at, Time.current)
-
-          access_token = JwtService.encode_access_token(user)
-          refresh = JwtService.generate_refresh_token(user, request: request)
-
-          render json: {
+          render_success(
             message: "Login successful",
-            user: user_json(user),
-            tokens: {
-              access_token: access_token,
-              refresh_token: refresh[:raw_token],
-              expires_in: JwtService::ACCESS_TOKEN_EXPIRY.to_i
-            }
-          }
+            user: UserSerializer.basic(result[:user]),
+            tokens: result[:tokens]
+          )
+        rescue AuthenticationService::InvalidCredentials => e
+          render_error(e.message, status: :unauthorized)
+        rescue AuthenticationService::AccountNotActive => e
+          render_error(e.message, status: :forbidden)
         end
 
-        # POST /api/v1/auth/refresh
         def refresh
-          raw_token = params[:refresh_token]
-          unless raw_token.present?
-            return render json: { error: "Refresh token is required" }, status: :bad_request
-          end
+          return render_error("Refresh token is required", status: :bad_request) if params[:refresh_token].blank?
 
-          refresh_token = JwtService.find_refresh_token(raw_token)
+          result = AuthenticationService.refresh(
+            raw_token: params[:refresh_token],
+            request: request
+          )
 
-          unless refresh_token&.usable?
-            return render json: { error: "Invalid or expired refresh token" }, status: :unauthorized
-          end
-
-          user = refresh_token.user
-
-          unless user.active_for_auth?
-            return render json: { error: "Account is #{user.status}" }, status: :forbidden
-          end
-
-          # Rotate: revoke old, issue new
-          refresh_token.revoke!
-
-          access_token = JwtService.encode_access_token(user)
-          new_refresh = JwtService.generate_refresh_token(user, request: request)
-
-          render json: {
-            tokens: {
-              access_token: access_token,
-              refresh_token: new_refresh[:raw_token],
-              expires_in: JwtService::ACCESS_TOKEN_EXPIRY.to_i
-            }
-          }
+          render_success(tokens: result[:tokens])
+        rescue AuthenticationService::InvalidToken => e
+          render_error(e.message, status: :unauthorized)
+        rescue AuthenticationService::AccountNotActive => e
+          render_error(e.message, status: :forbidden)
         end
 
-        # DELETE /api/v1/auth/logout
         def destroy
-          raw_token = params[:refresh_token]
-
-          if raw_token.present?
-            refresh_token = JwtService.find_refresh_token(raw_token)
-            refresh_token&.revoke!
-          end
-
-          render json: { message: "Logged out successfully" }
-        end
-
-        private
-
-        def user_json(user)
-          {
-            id: user.id,
-            email: user.email,
-            first_name: user.first_name,
-            last_name: user.last_name,
-            role: user.role
-          }
+          AuthenticationService.logout(raw_token: params[:refresh_token])
+          render_success(message: "Logged out successfully")
         end
       end
     end
