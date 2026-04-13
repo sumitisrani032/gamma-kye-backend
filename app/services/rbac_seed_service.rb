@@ -57,6 +57,25 @@ class RbacSeedService
     # Reports (future)
     { resource: "report", action: "read", scope: "global", description: "View reports" },
     { resource: "report", action: "export", scope: "global", description: "Export reports" },
+
+    # Workflow management
+    { resource: "workflow", action: "create", scope: "global", description: "Create workflow definitions" },
+    { resource: "workflow", action: "read", scope: "global", description: "View workflow definitions" },
+    { resource: "workflow", action: "update", scope: "global", description: "Update workflow definitions" },
+    { resource: "workflow", action: "delete", scope: "global", description: "Delete workflow definitions" },
+
+    # Notifications
+    { resource: "notification", action: "read", scope: "self", description: "View own notifications" },
+
+    # File management
+    { resource: "file", action: "create", scope: "self", description: "Upload files" },
+    { resource: "file", action: "read", scope: "global", description: "View any file" },
+    { resource: "file", action: "read", scope: "self", description: "View own uploaded files" },
+    { resource: "file", action: "delete", scope: "global", description: "Delete any file" },
+    { resource: "file", action: "delete", scope: "self", description: "Delete own uploaded files" },
+
+    # Audit logs
+    { resource: "audit_log", action: "read", scope: "global", description: "View audit logs" },
   ].freeze
 
   # System roles created for every tenant with their permission sets
@@ -68,7 +87,13 @@ class RbacSeedService
     "HR Director" => {
       description: "Senior HR leader with global access to all HR modules",
       permissions: -> (perms) {
-        perms.select { |p| %w[employee leave_request attendance payroll user report].include?(p[:resource]) && p[:scope] == "global" }
+        perms.select { |p|
+          (%w[employee leave_request attendance payroll user report].include?(p[:resource]) && p[:scope] == "global") ||
+          (p[:resource] == "workflow" && p[:scope] == "global") ||
+          (p[:resource] == "file" && p[:scope] == "global") ||
+          (p[:resource] == "audit_log") ||
+          (p[:resource] == "notification" && p[:scope] == "self")
+        }
       }
     },
     "HR Manager" => {
@@ -77,7 +102,10 @@ class RbacSeedService
         perms.select { |p|
           (p[:resource].in?(%w[employee leave_request attendance]) && p[:scope].in?(%w[global department])) ||
           (p[:resource] == "user" && p[:action] == "read" && p[:scope] == "department") ||
-          (p[:resource] == "report" && p[:action] == "read")
+          (p[:resource] == "report" && p[:action] == "read") ||
+          (p[:resource] == "workflow" && p[:action] == "read") ||
+          (p[:resource] == "notification" && p[:scope] == "self") ||
+          (p[:resource] == "file" && p[:scope] == "self")
         }
       }
     },
@@ -88,7 +116,9 @@ class RbacSeedService
           (p[:resource].in?(%w[employee leave_request attendance]) && p[:scope].in?(%w[team department])) ||
           (p[:resource] == "employee" && p[:action] == "read" && p[:scope] == "self") ||
           (p[:resource] == "leave_request" && p[:action] == "create" && p[:scope] == "self") ||
-          (p[:resource] == "payroll" && p[:action] == "read" && p[:scope] == "self")
+          (p[:resource] == "payroll" && p[:action] == "read" && p[:scope] == "self") ||
+          (p[:resource] == "notification" && p[:scope] == "self") ||
+          (p[:resource] == "file" && p[:scope] == "self")
         }
       }
     },

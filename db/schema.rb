@@ -10,10 +10,61 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_13_065433) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_13_070007) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
+
+  create_table "attachments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "entity_id"
+    t.string "entity_type", limit: 100
+    t.string "file_name", limit: 255, null: false
+    t.bigint "file_size"
+    t.string "file_type", limit: 50
+    t.text "s3_key", null: false
+    t.uuid "tenant_id", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "uploaded_by_id", null: false
+    t.index ["entity_type", "entity_id"], name: "idx_attachments_entity"
+    t.index ["tenant_id"], name: "index_attachments_on_tenant_id"
+    t.index ["uploaded_by_id"], name: "index_attachments_on_uploaded_by_id"
+  end
+
+  create_table "audit_logs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "action", limit: 50, null: false
+    t.jsonb "changes_data", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.inet "ip_address"
+    t.uuid "resource_id"
+    t.string "resource_type", limit: 100, null: false
+    t.uuid "tenant_id", null: false
+    t.text "user_agent"
+    t.uuid "user_id"
+    t.index ["action"], name: "index_audit_logs_on_action"
+    t.index ["created_at"], name: "index_audit_logs_on_created_at"
+    t.index ["resource_type", "resource_id"], name: "idx_audit_logs_resource"
+    t.index ["tenant_id"], name: "index_audit_logs_on_tenant_id"
+    t.index ["user_id"], name: "index_audit_logs_on_user_id"
+  end
+
+  create_table "notifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "body"
+    t.datetime "created_at", null: false
+    t.boolean "is_read", default: false, null: false
+    t.string "notification_type", limit: 50, null: false
+    t.datetime "read_at"
+    t.uuid "reference_id"
+    t.string "reference_type", limit: 100
+    t.uuid "tenant_id", null: false
+    t.string "title", limit: 255, null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["reference_type", "reference_id"], name: "idx_notifications_reference"
+    t.index ["tenant_id"], name: "index_notifications_on_tenant_id"
+    t.index ["user_id", "is_read"], name: "idx_notifications_user_read"
+    t.index ["user_id"], name: "index_notifications_on_user_id"
+  end
 
   create_table "permissions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "action", limit: 50, null: false
@@ -108,6 +159,69 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_13_065433) do
     t.index ["tenant_id"], name: "index_users_on_tenant_id"
   end
 
+  create_table "workflow_definitions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "entity_type", limit: 100, null: false
+    t.boolean "is_active", default: true, null: false
+    t.string "name", limit: 255, null: false
+    t.uuid "tenant_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "entity_type"], name: "idx_workflow_defs_tenant_entity"
+    t.index ["tenant_id"], name: "index_workflow_definitions_on_tenant_id"
+  end
+
+  create_table "workflow_instances", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.integer "current_step_order", default: 1, null: false
+    t.uuid "entity_id", null: false
+    t.string "entity_type", limit: 100, null: false
+    t.uuid "initiated_by_id", null: false
+    t.string "status", limit: 20, default: "pending", null: false
+    t.uuid "tenant_id", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workflow_definition_id", null: false
+    t.index ["entity_type", "entity_id"], name: "idx_workflow_instances_entity"
+    t.index ["initiated_by_id"], name: "index_workflow_instances_on_initiated_by_id"
+    t.index ["status"], name: "index_workflow_instances_on_status"
+    t.index ["tenant_id"], name: "index_workflow_instances_on_tenant_id"
+    t.index ["workflow_definition_id"], name: "index_workflow_instances_on_workflow_definition_id"
+  end
+
+  create_table "workflow_step_instances", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "acted_at"
+    t.uuid "assigned_to_id", null: false
+    t.text "comments"
+    t.datetime "created_at", null: false
+    t.string "status", limit: 20, default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workflow_instance_id", null: false
+    t.uuid "workflow_step_id", null: false
+    t.index ["assigned_to_id"], name: "index_workflow_step_instances_on_assigned_to_id"
+    t.index ["status"], name: "index_workflow_step_instances_on_status"
+    t.index ["workflow_instance_id"], name: "index_workflow_step_instances_on_workflow_instance_id"
+    t.index ["workflow_step_id"], name: "index_workflow_step_instances_on_workflow_step_id"
+  end
+
+  create_table "workflow_steps", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "action_on_reject", limit: 20, default: "terminate", null: false
+    t.string "approver_type", limit: 50, null: false
+    t.string "approver_value", limit: 255
+    t.integer "auto_escalation_hours"
+    t.datetime "created_at", null: false
+    t.integer "step_order", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "workflow_definition_id", null: false
+    t.index ["workflow_definition_id", "step_order"], name: "idx_workflow_steps_def_order", unique: true
+    t.index ["workflow_definition_id"], name: "index_workflow_steps_on_workflow_definition_id"
+  end
+
+  add_foreign_key "attachments", "tenants"
+  add_foreign_key "attachments", "users", column: "uploaded_by_id"
+  add_foreign_key "audit_logs", "tenants"
+  add_foreign_key "audit_logs", "users"
+  add_foreign_key "notifications", "tenants"
+  add_foreign_key "notifications", "users"
   add_foreign_key "refresh_tokens", "tenants"
   add_foreign_key "refresh_tokens", "users"
   add_foreign_key "role_permissions", "permissions"
@@ -117,4 +231,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_13_065433) do
   add_foreign_key "user_roles", "tenants"
   add_foreign_key "user_roles", "users"
   add_foreign_key "users", "tenants"
+  add_foreign_key "workflow_definitions", "tenants"
+  add_foreign_key "workflow_instances", "tenants"
+  add_foreign_key "workflow_instances", "users", column: "initiated_by_id"
+  add_foreign_key "workflow_instances", "workflow_definitions"
+  add_foreign_key "workflow_step_instances", "users", column: "assigned_to_id"
+  add_foreign_key "workflow_step_instances", "workflow_instances"
+  add_foreign_key "workflow_step_instances", "workflow_steps"
+  add_foreign_key "workflow_steps", "workflow_definitions"
 end

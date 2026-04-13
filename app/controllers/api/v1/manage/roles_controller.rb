@@ -1,0 +1,107 @@
+module Api
+  module V1
+    module Manage
+      class RolesController < Api::BaseController
+        before_action -> { authorize!("role", "read") }, only: [:index, :show]
+        before_action -> { authorize!("role", "create") }, only: [:create]
+        before_action -> { authorize!("role", "update") }, only: [:update, :assign_permissions]
+        before_action -> { authorize!("role", "delete") }, only: [:destroy]
+        before_action :set_role, only: [:show, :update, :destroy, :assign_permissions]
+
+        def index
+          roles = Role.includes(:role_permissions, :user_roles)
+
+          render_success(
+            roles: roles.map { |r| RoleSerializer.basic(r) }
+          )
+        end
+
+        def show
+          render_success(
+            role: RoleSerializer.detailed(@role)
+          )
+        end
+
+        def create
+          role = Role.create!(role_params.merge(is_system_role: false))
+
+          if params[:permission_ids].present?
+            sync_permissions(role, params[:permission_ids])
+          end
+
+          render_created(
+            message: "Role created",
+            role: RoleSerializer.detailed(role)
+          )
+        end
+
+        def update
+          guard_system_role!("update")
+          @role.update!(role_params)
+
+          render_success(
+            message: "Role updated",
+            role: RoleSerializer.detailed(@role)
+          )
+        end
+
+        def destroy
+          guard_system_role!("delete")
+          guard_role_in_use!
+
+          @role.destroy!
+          render_success(message: "Role deleted")
+        end
+
+        # PUT /manage/roles/:id/permissions
+        def assign_permissions
+          guard_system_role!("modify permissions on")
+
+          permission_ids = params.require(:permission_ids)
+          sync_permissions(@role, permission_ids)
+
+          # Invalidate cache for all users with this role
+          @role.users.each { |u| AuthorizationService.invalidate_cache(u) }
+
+          render_success(
+            message: "Permissions updated",
+            role: RoleSerializer.detailed(@role.reload)
+          )
+        end
+
+        private
+
+        def set_role
+          @role = Role.find(params[:id])
+        end
+
+        def role_params
+          params.require(:role).permit(:name, :description)
+        end
+
+        def guard_system_role!(action)
+          if @role.system_role?
+            render_error("Cannot #{action} a system role", status: :forbidden)
+          end
+        end
+
+        def guard_role_in_use!
+          if @role.user_roles.exists?
+            render_error("Cannot delete a role that is assigned to users. Remove all user assignments first.", status: :unprocessable_entity)
+          end
+        end
+
+        def sync_permissions(role, permission_ids)
+          valid_ids = Permission.where(id: permission_ids).pluck(:id)
+          existing_ids = role.role_permissions.pluck(:permission_id)
+
+          to_add = valid_ids - existing_ids
+          to_remove = existing_ids - valid_ids
+
+          role.role_permissions.where(permission_id: to_remove).destroy_all if to_remove.any?
+          to_add.each { |pid| role.role_permissions.create!(permission_id: pid) }
+        end
+      end
+    end
+  end
+end
