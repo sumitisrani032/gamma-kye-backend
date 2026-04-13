@@ -37,6 +37,14 @@ module Api
           render_error(e.message, status: :forbidden)
         end
 
+        # GET /api/v1/auth/me
+        def me
+          render_success(
+            user: UserSerializer.with_permissions(current_user),
+            tenant: TenantSerializer.basic(current_tenant)
+          )
+        end
+
         def destroy
           AuthenticationService.logout(raw_token: params[:refresh_token])
           render_success(message: "Logged out successfully")

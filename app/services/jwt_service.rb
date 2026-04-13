@@ -7,7 +7,7 @@ class JwtService
       payload = {
         user_id: user.id,
         tenant_id: user.tenant_id,
-        role: user.role,
+        roles: user.role_names,
         exp: ACCESS_TOKEN_EXPIRY.from_now.to_i,
         iat: Time.current.to_i,
         type: "access"

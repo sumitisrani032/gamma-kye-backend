@@ -12,7 +12,9 @@ class AuthenticationService
       ActiveRecord::Base.transaction do
         tenant = Tenant.create!(tenant_params)
         Current.tenant = tenant
-        user = User.create!(user_params.merge(role: "super_admin"))
+        RbacSeedService.create_default_roles!(tenant)
+        user = User.create!(user_params)
+        RbacSeedService.assign_role!(user, "Tenant Admin")
       end
 
       tokens = TokenService.issue(user, request: request)
@@ -22,6 +24,8 @@ class AuthenticationService
 
     def register_user(user_params:, request: nil)
       user = User.create!(user_params)
+      RbacSeedService.assign_role!(user, "Employee")
+
       tokens = TokenService.issue(user, request: request)
 
       { user: user, tokens: tokens }
