@@ -5,7 +5,13 @@ class UserSerializer
       email: user.email,
       first_name: user.first_name,
       last_name: user.last_name,
-      role: user.role
+      roles: user.role_names
     }
+  end
+
+  def self.with_permissions(user)
+    basic(user).merge(
+      permissions: AuthorizationService.permissions_for(user)
+    )
   end
 end

@@ -1,5 +1,7 @@
 class Tenant < ApplicationRecord
   has_many :users, dependent: :destroy
+  has_many :roles, dependent: :destroy
+  has_many :user_roles, dependent: :destroy
 
   enum :status, { active: "active", suspended: "suspended", trial: "trial" }
   enum :plan, { starter: "starter", professional: "professional", enterprise: "enterprise" }

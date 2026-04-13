@@ -1,5 +1,10 @@
-# Seed tenants for development
+# 1. Seed global permissions
+puts "--- Seeding permissions ---"
+RbacSeedService.seed_permissions!
+puts "  #{Permission.count} permissions seeded"
 
+# 2. Seed tenants
+puts "\n--- Seeding tenants ---"
 tenants = [
   {
     name: "Acme Corporation",
@@ -30,5 +35,10 @@ tenants.each do |attrs|
   tenant = Tenant.find_or_initialize_by(subdomain: attrs[:subdomain])
   tenant.assign_attributes(attrs)
   tenant.save!
-  puts "Tenant '#{tenant.name}' (#{tenant.subdomain}) — #{tenant.status}/#{tenant.plan}"
+  puts "  Tenant '#{tenant.name}' (#{tenant.subdomain}) — #{tenant.status}/#{tenant.plan}"
+
+  # 3. Create default roles for each tenant
+  Current.tenant = tenant
+  RbacSeedService.create_default_roles!(tenant)
+  puts "    #{tenant.roles.count} roles created"
 end

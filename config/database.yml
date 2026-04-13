@@ -23,18 +23,18 @@ default: &default
 development:
   <<: *default
   database: gamma_kye_backend_development
-  username: gamma_kye
-  password: password
+  username: <%= ENV.fetch("DB_USERNAME", "gamma_kye") %>
+  password: <%= ENV.fetch("DB_PASSWORD", "password") %>
   host: <%= ENV.fetch("DB_HOST", "db") %>
-  port: 5432
+  port: <%= ENV.fetch("DB_PORT", 5432) %>
 
 test:
   <<: *default
   database: gamma_kye_backend_test
-  username: gamma_kye
-  password: password
+  username: <%= ENV.fetch("DB_USERNAME", "gamma_kye") %>
+  password: <%= ENV.fetch("DB_PASSWORD", "password") %>
   host: <%= ENV.fetch("DB_HOST", "db") %>
-  port: 5432
+  port: <%= ENV.fetch("DB_PORT", 5432) %>
 
 # As with config/credentials.yml, you never want to store sensitive information,
 # like your database password, in your source code. If your source code is

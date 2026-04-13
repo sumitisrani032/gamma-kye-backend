@@ -14,6 +14,7 @@ Rails.application.routes.draw do
         post "login", to: "sessions#create"
         post "refresh", to: "sessions#refresh"
         delete "logout", to: "sessions#destroy"
+        get "me", to: "sessions#me"
       end
     end
   end

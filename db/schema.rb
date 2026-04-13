@@ -10,10 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_10_085352) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_13_065433) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
+
+  create_table "permissions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "action", limit: 50, null: false
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.string "resource", limit: 100, null: false
+    t.string "scope", limit: 20, default: "self", null: false
+    t.datetime "updated_at", null: false
+    t.index ["resource", "action", "scope"], name: "index_permissions_on_resource_and_action_and_scope", unique: true
+    t.index ["resource"], name: "index_permissions_on_resource"
+  end
 
   create_table "refresh_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
@@ -31,6 +42,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_10_085352) do
     t.index ["user_id"], name: "index_refresh_tokens_on_user_id"
   end
 
+  create_table "role_permissions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "permission_id", null: false
+    t.uuid "role_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["permission_id"], name: "index_role_permissions_on_permission_id"
+    t.index ["role_id", "permission_id"], name: "index_role_permissions_on_role_id_and_permission_id", unique: true
+    t.index ["role_id"], name: "index_role_permissions_on_role_id"
+  end
+
+  create_table "roles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.boolean "is_system_role", default: false, null: false
+    t.string "name", limit: 100, null: false
+    t.uuid "tenant_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "name"], name: "index_roles_on_tenant_id_and_name", unique: true
+    t.index ["tenant_id"], name: "index_roles_on_tenant_id"
+  end
+
   create_table "tenants", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "domain", limit: 255
@@ -46,6 +78,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_10_085352) do
     t.index ["subdomain"], name: "index_tenants_on_subdomain", unique: true
   end
 
+  create_table "user_roles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "assigned_at", default: -> { "now()" }, null: false
+    t.datetime "created_at", null: false
+    t.uuid "role_id", null: false
+    t.uuid "tenant_id", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["role_id"], name: "index_user_roles_on_role_id"
+    t.index ["tenant_id"], name: "index_user_roles_on_tenant_id"
+    t.index ["user_id", "role_id"], name: "index_user_roles_on_user_id_and_role_id", unique: true
+    t.index ["user_id"], name: "index_user_roles_on_user_id"
+  end
+
   create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "email", limit: 255, null: false
@@ -55,7 +100,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_10_085352) do
     t.boolean "mfa_enabled", default: false, null: false
     t.string "mfa_secret", limit: 255
     t.string "password_digest", limit: 255, null: false
-    t.string "role", default: "employee", null: false
     t.string "status", default: "active", null: false
     t.uuid "tenant_id", null: false
     t.datetime "updated_at", null: false
@@ -66,5 +110,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_10_085352) do
 
   add_foreign_key "refresh_tokens", "tenants"
   add_foreign_key "refresh_tokens", "users"
+  add_foreign_key "role_permissions", "permissions"
+  add_foreign_key "role_permissions", "roles"
+  add_foreign_key "roles", "tenants"
+  add_foreign_key "user_roles", "roles"
+  add_foreign_key "user_roles", "tenants"
+  add_foreign_key "user_roles", "users"
   add_foreign_key "users", "tenants"
 end
