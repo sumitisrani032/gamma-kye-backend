@@ -1,6 +1,7 @@
 class ApplicationController < ActionController::API
   include TenantScoped
   include Authenticatable
+  include SetupGuard
 
   before_action :set_request_context
 
