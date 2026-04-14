@@ -76,6 +76,70 @@ class RbacSeedService
 
     # Audit logs
     { resource: "audit_log", action: "read", scope: "global", description: "View audit logs" },
+
+    # --- Phase 1: Organization Structure ---
+    { resource: "company", action: "create", scope: "global", description: "Create companies" },
+    { resource: "company", action: "read", scope: "global", description: "View companies" },
+    { resource: "company", action: "update", scope: "global", description: "Update companies" },
+    { resource: "company", action: "delete", scope: "global", description: "Delete companies" },
+
+    { resource: "department", action: "create", scope: "global", description: "Create departments" },
+    { resource: "department", action: "read", scope: "global", description: "View departments" },
+    { resource: "department", action: "update", scope: "global", description: "Update departments" },
+    { resource: "department", action: "delete", scope: "global", description: "Delete departments" },
+
+    { resource: "designation", action: "create", scope: "global", description: "Create designations" },
+    { resource: "designation", action: "read", scope: "global", description: "View designations" },
+    { resource: "designation", action: "update", scope: "global", description: "Update designations" },
+    { resource: "designation", action: "delete", scope: "global", description: "Delete designations" },
+
+    { resource: "grade", action: "create", scope: "global", description: "Create grades" },
+    { resource: "grade", action: "read", scope: "global", description: "View grades" },
+    { resource: "grade", action: "update", scope: "global", description: "Update grades" },
+    { resource: "grade", action: "delete", scope: "global", description: "Delete grades" },
+
+    { resource: "location", action: "create", scope: "global", description: "Create locations" },
+    { resource: "location", action: "read", scope: "global", description: "View locations" },
+    { resource: "location", action: "update", scope: "global", description: "Update locations" },
+    { resource: "location", action: "delete", scope: "global", description: "Delete locations" },
+
+    { resource: "business_unit", action: "create", scope: "global", description: "Create business units" },
+    { resource: "business_unit", action: "read", scope: "global", description: "View business units" },
+    { resource: "business_unit", action: "update", scope: "global", description: "Update business units" },
+    { resource: "business_unit", action: "delete", scope: "global", description: "Delete business units" },
+
+    # --- Phase 1: Leave Config ---
+    { resource: "leave_type", action: "create", scope: "global", description: "Create leave types" },
+    { resource: "leave_type", action: "read", scope: "global", description: "View leave types" },
+    { resource: "leave_type", action: "update", scope: "global", description: "Update leave types" },
+    { resource: "leave_type", action: "delete", scope: "global", description: "Delete leave types" },
+
+    { resource: "leave_policy", action: "create", scope: "global", description: "Create leave policies" },
+    { resource: "leave_policy", action: "read", scope: "global", description: "View leave policies" },
+    { resource: "leave_policy", action: "update", scope: "global", description: "Update leave policies" },
+    { resource: "leave_policy", action: "delete", scope: "global", description: "Delete leave policies" },
+
+    { resource: "holiday_calendar", action: "create", scope: "global", description: "Create holiday calendars" },
+    { resource: "holiday_calendar", action: "read", scope: "global", description: "View holiday calendars" },
+    { resource: "holiday_calendar", action: "update", scope: "global", description: "Update holiday calendars" },
+    { resource: "holiday_calendar", action: "delete", scope: "global", description: "Delete holiday calendars" },
+
+    # --- Phase 1: Attendance Config ---
+    { resource: "shift", action: "create", scope: "global", description: "Create shifts" },
+    { resource: "shift", action: "read", scope: "global", description: "View shifts" },
+    { resource: "shift", action: "update", scope: "global", description: "Update shifts" },
+    { resource: "shift", action: "delete", scope: "global", description: "Delete shifts" },
+
+    { resource: "attendance_regularization", action: "create", scope: "self", description: "Request attendance regularization" },
+    { resource: "attendance_regularization", action: "read", scope: "global", description: "View all regularizations" },
+    { resource: "attendance_regularization", action: "read", scope: "department", description: "View department regularizations" },
+    { resource: "attendance_regularization", action: "read", scope: "self", description: "View own regularizations" },
+    { resource: "attendance_regularization", action: "approve", scope: "global", description: "Approve any regularization" },
+    { resource: "attendance_regularization", action: "approve", scope: "department", description: "Approve department regularizations" },
+
+    { resource: "overtime_rule", action: "create", scope: "global", description: "Create overtime rules" },
+    { resource: "overtime_rule", action: "read", scope: "global", description: "View overtime rules" },
+    { resource: "overtime_rule", action: "update", scope: "global", description: "Update overtime rules" },
   ].freeze
 
   # System roles created for every tenant with their permission sets
@@ -87,45 +151,81 @@ class RbacSeedService
     "HR Director" => {
       description: "Senior HR leader with global access to all HR modules",
       permissions: -> (perms) {
+        # Phase 0: core HR resources (global), workflows, files, audit
+        # Phase 1: org structure (read/update), leave config (all), attendance config (all), regularization approvals
         perms.select { |p|
           (%w[employee leave_request attendance payroll user report].include?(p[:resource]) && p[:scope] == "global") ||
           (p[:resource] == "workflow" && p[:scope] == "global") ||
           (p[:resource] == "file" && p[:scope] == "global") ||
           (p[:resource] == "audit_log") ||
-          (p[:resource] == "notification" && p[:scope] == "self")
+          (p[:resource] == "notification" && p[:scope] == "self") ||
+          # Phase 1: org structure — read + update (not create/delete, that's admin)
+          (p[:resource].in?(%w[company department designation grade location business_unit]) && p[:action].in?(%w[read update]) && p[:scope] == "global") ||
+          # Phase 1: leave config — full CRUD
+          (p[:resource].in?(%w[leave_type leave_policy holiday_calendar]) && p[:scope] == "global") ||
+          # Phase 1: attendance config — full CRUD
+          (p[:resource].in?(%w[shift overtime_rule]) && p[:scope] == "global") ||
+          # Phase 1: attendance regularization — approve globally
+          (p[:resource] == "attendance_regularization" && p[:scope] == "global") ||
+          # Phase 1: custom fields
+          (p[:resource] == "employee_custom_field" && p[:scope] == "global")
         }
       }
     },
     "HR Manager" => {
       description: "Manages HR operations for assigned departments",
       permissions: -> (perms) {
+        # Phase 0: employee/leave/attendance at department scope, user read, workflow read
+        # Phase 1: org structure read, leave config read, attendance config read, regularization at department
         perms.select { |p|
           (p[:resource].in?(%w[employee leave_request attendance]) && p[:scope].in?(%w[global department])) ||
           (p[:resource] == "user" && p[:action] == "read" && p[:scope] == "department") ||
           (p[:resource] == "report" && p[:action] == "read") ||
           (p[:resource] == "workflow" && p[:action] == "read") ||
           (p[:resource] == "notification" && p[:scope] == "self") ||
-          (p[:resource] == "file" && p[:scope] == "self")
+          (p[:resource] == "file" && p[:scope] == "self") ||
+          # Phase 1: org structure — read only
+          (p[:resource].in?(%w[company department designation grade location business_unit]) && p[:action] == "read" && p[:scope] == "global") ||
+          # Phase 1: leave config — read + update (not create/delete)
+          (p[:resource].in?(%w[leave_type leave_policy holiday_calendar]) && p[:action].in?(%w[read update]) && p[:scope] == "global") ||
+          # Phase 1: attendance config — read only
+          (p[:resource].in?(%w[shift overtime_rule]) && p[:action] == "read" && p[:scope] == "global") ||
+          # Phase 1: attendance regularization — approve at department level
+          (p[:resource] == "attendance_regularization" && p[:scope].in?(%w[department self]))
         }
       }
     },
     "Department Manager" => {
       description: "Manages their team — approve leaves, view attendance, do reviews",
       permissions: -> (perms) {
+        # Phase 0: employee/leave/attendance at team scope
+        # Phase 1: org structure read, leave type/holiday read (to understand team's leaves)
         perms.select { |p|
           (p[:resource].in?(%w[employee leave_request attendance]) && p[:scope].in?(%w[team department])) ||
           (p[:resource] == "employee" && p[:action] == "read" && p[:scope] == "self") ||
           (p[:resource] == "leave_request" && p[:action] == "create" && p[:scope] == "self") ||
           (p[:resource] == "payroll" && p[:action] == "read" && p[:scope] == "self") ||
           (p[:resource] == "notification" && p[:scope] == "self") ||
-          (p[:resource] == "file" && p[:scope] == "self")
+          (p[:resource] == "file" && p[:scope] == "self") ||
+          # Phase 1: org structure — read only (for dropdowns, references)
+          (p[:resource].in?(%w[department designation grade location]) && p[:action] == "read" && p[:scope] == "global") ||
+          # Phase 1: leave type + holiday — read only (to understand team's leave types)
+          (p[:resource].in?(%w[leave_type holiday_calendar]) && p[:action] == "read" && p[:scope] == "global") ||
+          # Phase 1: shift — read only
+          (p[:resource] == "shift" && p[:action] == "read" && p[:scope] == "global") ||
+          # Phase 1: attendance regularization — self + team
+          (p[:resource] == "attendance_regularization" && p[:scope].in?(%w[self department]))
         }
       }
     },
     "Employee" => {
       description: "Standard employee with self-service access",
       permissions: -> (perms) {
-        perms.select { |p| p[:scope] == "self" }
+        perms.select { |p|
+          p[:scope] == "self" ||
+          # Phase 1: employees need read access to org structure for dropdowns/references
+          (p[:resource].in?(%w[department designation grade location leave_type holiday_calendar shift]) && p[:action] == "read" && p[:scope] == "global")
+        }
       }
     }
   }.freeze
