@@ -36,7 +36,7 @@ module Api
         end
 
         def update
-          guard_system_role!("update")
+          return if guard_system_role!("update")
           @role.update!(role_params)
 
           render_success(
@@ -46,8 +46,8 @@ module Api
         end
 
         def destroy
-          guard_system_role!("delete")
-          guard_role_in_use!
+          return if guard_system_role!("delete")
+          return if guard_role_in_use!
 
           @role.destroy!
           render_success(message: "Role deleted")
@@ -55,7 +55,7 @@ module Api
 
         # PUT /manage/roles/:id/permissions
         def assign_permissions
-          guard_system_role!("modify permissions on")
+          return if guard_system_role!("modify permissions on")
 
           permission_ids = params.require(:permission_ids)
           sync_permissions(@role, permission_ids)
@@ -82,13 +82,17 @@ module Api
         def guard_system_role!(action)
           if @role.system_role?
             render_error("Cannot #{action} a system role", status: :forbidden)
+            return true
           end
+          false
         end
 
         def guard_role_in_use!
           if @role.user_roles.exists?
             render_error("Cannot delete a role that is assigned to users. Remove all user assignments first.", status: :unprocessable_entity)
+            return true
           end
+          false
         end
 
         def sync_permissions(role, permission_ids)

@@ -25,7 +25,7 @@ module Api
         end
 
         def update
-          prevent_self_lock!
+          return if prevent_self_lock!
           @user.update!(user_update_params)
 
           render_success(
@@ -52,7 +52,7 @@ module Api
           user_role = @user.user_roles.find_by(role_id: params[:role_id])
           return render_error("User does not have this role", status: :not_found) unless user_role
 
-          prevent_last_admin_role!(user_role)
+          return if prevent_last_admin_role!(user_role)
 
           user_role.destroy!
           AuthorizationService.invalidate_cache(@user)
@@ -83,16 +83,17 @@ module Api
         end
 
         def prevent_self_lock!
-          return unless @user.id == current_user.id
-          return unless params.dig(:user, :status).present?
-          return if params[:user][:status] == "active"
+          return false unless @user.id == current_user.id
+          return false unless params.dig(:user, :status).present?
+          return false if params[:user][:status] == "active"
 
           render_error("Cannot deactivate your own account", status: :forbidden)
+          true
         end
 
         def prevent_last_admin_role!(user_role)
           role = user_role.role
-          return unless role.name == "Tenant Admin"
+          return false unless role.name == "Tenant Admin"
 
           admin_count = UserRole.joins(:role)
                                .where(roles: { name: "Tenant Admin", tenant_id: Current.tenant.id })
@@ -100,7 +101,9 @@ module Api
 
           if admin_count <= 1
             render_error("Cannot remove the last Tenant Admin role. Assign another admin first.", status: :forbidden)
+            return true
           end
+          false
         end
       end
     end
