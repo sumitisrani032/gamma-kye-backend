@@ -7,7 +7,7 @@ class Permission < ApplicationRecord
   validates :resource, presence: true, length: { maximum: 100 }
   validates :action, presence: true, length: { maximum: 50 }
   validates :scope, presence: true, inclusion: { in: SCOPES }
-  validates :resource, uniqueness: { scope: [:action, :scope] }
+  validates :resource, uniqueness: { scope: [ :action, :scope ] }
 
   def key
     "#{resource}:#{action}:#{scope}"

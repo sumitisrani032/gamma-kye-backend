@@ -2,7 +2,7 @@ module Api
   module V1
     module Auth
       class SessionsController < Api::BaseController
-        skip_before_action :authenticate_user!, only: [:create, :refresh]
+        skip_before_action :authenticate_user!, only: [ :create, :refresh ]
 
         def create
           result = AuthenticationService.login(

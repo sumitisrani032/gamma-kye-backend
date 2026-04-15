@@ -1,0 +1,170 @@
+class WorkflowService
+  class WorkflowError < StandardError; end
+  class InvalidTransition < WorkflowError; end
+  class ApproverNotFound < WorkflowError; end
+
+  class << self
+    # Start a new workflow instance for an entity
+    def start(definition:, entity_type:, entity_id:, initiated_by:)
+      raise WorkflowError, "Workflow definition is not active" unless definition.active?
+      raise WorkflowError, "Workflow has no steps defined" if definition.workflow_steps.empty?
+
+      instance = nil
+
+      ActiveRecord::Base.transaction do
+        instance = WorkflowInstance.create!(
+          workflow_definition: definition,
+          tenant: Current.tenant,
+          entity_type: entity_type,
+          entity_id: entity_id,
+          initiated_by: initiated_by,
+          current_step_order: 1,
+          status: "in_progress"
+        )
+
+        create_next_step_instance(instance, 1)
+      end
+
+      instance
+    end
+
+    # Approve the current pending step
+    def approve_step(step_instance:, user:, comments: nil)
+      validate_can_act!(step_instance, user)
+
+      ActiveRecord::Base.transaction do
+        step_instance.update!(
+          status: "approved",
+          comments: comments,
+          acted_at: Time.current
+        )
+
+        advance_workflow(step_instance.workflow_instance)
+      end
+
+      step_instance.workflow_instance.reload
+    end
+
+    # Reject the current pending step
+    def reject_step(step_instance:, user:, comments: nil)
+      validate_can_act!(step_instance, user)
+
+      ActiveRecord::Base.transaction do
+        step_instance.update!(
+          status: "rejected",
+          comments: comments,
+          acted_at: Time.current
+        )
+
+        handle_rejection(step_instance)
+      end
+
+      step_instance.workflow_instance.reload
+    end
+
+    # Cancel an active workflow
+    def cancel(instance:)
+      raise InvalidTransition, "Cannot cancel a completed workflow" if instance.completed?
+
+      ActiveRecord::Base.transaction do
+        instance.workflow_step_instances.pending.update_all(status: "skipped")
+        instance.update!(status: "cancelled", completed_at: Time.current)
+      end
+    end
+
+    # Resolve who should approve a given step
+    def resolve_approver(step, instance)
+      case step.approver_type
+      when "specific_user"
+        user = User.find_by(id: step.approver_value)
+        raise ApproverNotFound, "User #{step.approver_value} not found" unless user
+        user
+      when /\Arole:/
+        role_name = step.approver_type.sub("role:", "")
+        user = User.joins(:roles)
+                    .where(roles: { name: role_name, tenant_id: instance.tenant_id })
+                    .first
+        raise ApproverNotFound, "No user with role '#{role_name}' found" unless user
+        user
+      when "reporting_manager"
+        employee = Employee.find_by(user_id: instance.initiated_by_id)
+        raise ApproverNotFound, "Employee record not found for initiator" unless employee
+        manager = employee.reporting_manager
+        raise ApproverNotFound, "Reporting manager not assigned" unless manager
+        manager.user
+      when "department_head"
+        employee = Employee.find_by(user_id: instance.initiated_by_id)
+        raise ApproverNotFound, "Employee record not found for initiator" unless employee
+        dept = employee.department
+        raise ApproverNotFound, "Department not assigned" unless dept
+        head = dept.head_employee
+        raise ApproverNotFound, "Department head not assigned" unless head
+        head.user
+      else
+        raise WorkflowError, "Unknown approver type: #{step.approver_type}"
+      end
+    end
+
+    private
+
+    def validate_can_act!(step_instance, user)
+      raise InvalidTransition, "Step is not pending" unless step_instance.pending?
+      raise InvalidTransition, "You are not assigned to this step" unless step_instance.assigned_to_id == user.id
+    end
+
+    ENTITY_CALLBACKS = {
+      "leave_request" => ->(instance) { LeaveService.on_workflow_complete(instance) },
+      "attendance_regularization" => ->(instance) { AttendanceRegularizationService.on_workflow_complete(instance) },
+      "employee_document_submission" => ->(instance) { DocumentCollectionService.on_workflow_complete(instance) }
+    }.freeze
+
+    def trigger_entity_callback(instance)
+      callback = ENTITY_CALLBACKS[instance.entity_type]
+      callback&.call(instance)
+    rescue => e
+      Rails.logger.error("Workflow callback failed for #{instance.entity_type}: #{e.message}")
+    end
+
+    def advance_workflow(instance)
+      next_order = instance.current_step_order + 1
+      next_step = instance.workflow_definition.workflow_steps.find_by(step_order: next_order)
+
+      if next_step
+        instance.update!(current_step_order: next_order)
+        create_next_step_instance(instance, next_order)
+      else
+        instance.update!(status: "approved", completed_at: Time.current)
+        trigger_entity_callback(instance)
+      end
+    end
+
+    def handle_rejection(step_instance)
+      instance = step_instance.workflow_instance
+      action = step_instance.workflow_step.action_on_reject
+
+      case action
+      when "terminate"
+        instance.update!(status: "rejected", completed_at: Time.current)
+        trigger_entity_callback(instance)
+      when "send_back"
+        prev_order = [ instance.current_step_order - 1, 1 ].max
+        instance.update!(current_step_order: prev_order)
+        create_next_step_instance(instance, prev_order)
+      when "skip"
+        advance_workflow(instance)
+      end
+    end
+
+    def create_next_step_instance(instance, step_order)
+      step = instance.workflow_definition.workflow_steps.find_by!(step_order: step_order)
+      assignee = resolve_approver(step, instance)
+
+      WorkflowStepInstance.create!(
+        workflow_instance: instance,
+        workflow_step: step,
+        assigned_to: assignee,
+        status: "pending"
+      )
+    end
+  end
+end

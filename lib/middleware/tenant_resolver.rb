@@ -18,7 +18,7 @@ class TenantResolver
       return [
         404,
         { "Content-Type" => "application/json" },
-        [{ error: "Tenant not found" }.to_json]
+        [ { error: "Tenant not found" }.to_json ]
       ]
     end
 
@@ -26,7 +26,7 @@ class TenantResolver
       return [
         403,
         { "Content-Type" => "application/json" },
-        [{ error: "Tenant account is suspended" }.to_json]
+        [ { error: "Tenant account is suspended" }.to_json ]
       ]
     end
 

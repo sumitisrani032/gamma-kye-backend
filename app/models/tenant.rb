@@ -2,6 +2,10 @@ class Tenant < ApplicationRecord
   has_many :users, dependent: :destroy
   has_many :roles, dependent: :destroy
   has_many :user_roles, dependent: :destroy
+  has_many :companies, dependent: :destroy
+  has_many :locations, dependent: :destroy
+  has_many :departments, dependent: :destroy
+  has_many :employees, dependent: :destroy
 
   enum :status, { active: "active", suspended: "suspended", trial: "trial" }
   enum :plan, { starter: "starter", professional: "professional", enterprise: "enterprise" }
@@ -15,5 +19,9 @@ class Tenant < ApplicationRecord
 
   def active_or_trial?
     active? || trial?
+  end
+
+  def setup_completed?
+    setup_completed_at.present?
   end
 end
