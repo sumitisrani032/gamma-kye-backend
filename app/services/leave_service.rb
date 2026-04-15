@@ -1,4 +1,6 @@
 class LeaveService
+  include WorkflowRequestable
+
   class LeaveError < StandardError; end
   class InsufficientBalance < LeaveError; end
   class OverlappingRequest < LeaveError; end
@@ -7,6 +9,12 @@ class LeaveService
   ENTITY_TYPE = "leave_request".freeze
 
   class << self
+    # ── Required by WorkflowRequestable ──────────────────────
+    def error_class      = LeaveError
+    def record_class     = LeaveRequest
+    def record_label(r)  = "#{r.leave_type.name} request (#{r.start_date} to #{r.end_date})"
+
+    # ── Apply for leave ──────────────────────────────────────
     def apply(employee:, leave_type_id:, start_date:, end_date:, start_half: nil, end_half: nil, reason: nil)
       leave_type = LeaveType.find(leave_type_id)
 
@@ -36,69 +44,26 @@ class LeaveService
           status: "pending"
         )
 
-        start_workflow(leave_request, employee)
+        initiate_workflow(leave_request, employee)
       end
 
       leave_request
     end
 
+    # ── Cancel ───────────────────────────────────────────────
     def cancel(leave_request:, reason:)
-      raise LeaveError, "Only pending requests can be cancelled" unless leave_request.status == "pending"
-
-      ActiveRecord::Base.transaction do
-        leave_request.update!(status: "cancelled", cancelled_at: Time.current, cancellation_reason: reason)
-
-        if leave_request.workflow_instance
-          WorkflowService.cancel(instance: leave_request.workflow_instance)
-        end
-      end
+      cancel_request(leave_request, reason: reason)
     end
 
-    def on_approval(leave_request:)
-      ActiveRecord::Base.transaction do
-        leave_request.update!(status: "approved", approved_at: Time.current)
-
-        deduct_balance(leave_request)
-        mark_attendance_on_leave(leave_request)
-
-        NotificationService.notify(
-          user: leave_request.employee.user,
-          title: "Leave request approved",
-          body: "Your #{leave_request.leave_type.name} request (#{leave_request.start_date} to #{leave_request.end_date}) has been approved.",
-          type: "workflow_complete",
-          reference_type: "LeaveRequest",
-          reference_id: leave_request.id
-        )
-      end
-    end
-
-    def on_rejection(leave_request:)
-      leave_request.update!(status: "rejected")
-
-      NotificationService.notify(
-        user: leave_request.employee.user,
-        title: "Leave request rejected",
-        body: "Your #{leave_request.leave_type.name} request (#{leave_request.start_date} to #{leave_request.end_date}) was rejected.",
-        type: "workflow_complete",
-        reference_type: "LeaveRequest",
-        reference_id: leave_request.id
-      )
-    end
-
-    def on_workflow_complete(workflow_instance)
-      leave_request = LeaveRequest.find_by(workflow_instance_id: workflow_instance.id)
-      return unless leave_request
-
-      case workflow_instance.status
-      when "approved" then on_approval(leave_request: leave_request)
-      when "rejected" then on_rejection(leave_request: leave_request)
-      end
+    # ── Domain-specific: what happens after approval ─────────
+    def after_approval(leave_request)
+      deduct_balance(leave_request)
+      mark_attendance_on_leave(leave_request)
     end
 
     private
 
     def validate_policy!(employee, leave_type, start_date, end_date)
-      # Check that a leave policy exists for this type and is applicable to the employee
       policy = LeavePolicy.active.effective_on(start_date)
                           .where(leave_type: leave_type)
                           .find { |p| p.applicable_to_employee?(employee) }
@@ -154,24 +119,6 @@ class LeaveService
           raise InsufficientBalance, "Exceeds maximum negative balance of #{leave_type.max_negative_days} days"
         end
       end
-    end
-
-    def start_workflow(leave_request, employee)
-      definition = WorkflowDefinition.active.for_entity(ENTITY_TYPE).first
-      return unless definition
-
-      instance = begin
-        WorkflowService.start(
-          definition: definition,
-          entity_type: ENTITY_TYPE,
-          entity_id: leave_request.id,
-          initiated_by: employee.user
-        )
-      rescue WorkflowService::ApproverNotFound => e
-        raise LeaveError, "Cannot submit leave: #{e.message}. Please contact HR to assign your reporting manager."
-      end
-
-      leave_request.update!(workflow_instance: instance)
     end
 
     def deduct_balance(leave_request)
