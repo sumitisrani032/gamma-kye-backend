@@ -43,3 +43,5 @@ Thumbs.db
 
 # Ignore vendor bundle.
 /vendor/bundle
+
+docs
