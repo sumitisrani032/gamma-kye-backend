@@ -74,6 +74,22 @@ Rails.application.routes.draw do
         end
       end
 
+      # Document Management: Employee-facing
+      resources :policy_documents, only: [:index, :show] do
+        member do
+          post :acknowledge
+        end
+        collection do
+          get :pending_acknowledgements
+        end
+      end
+
+      resources :my_documents, only: [:index, :show, :create, :update], controller: "my_documents" do
+        collection do
+          get :requirements
+        end
+      end
+
       # Tenant management endpoints
       namespace :manage do
         # Tenant settings
@@ -132,6 +148,29 @@ Rails.application.routes.draw do
         resources :shifts
         resources :shift_assignments, only: [:index, :create, :update, :destroy]
         resources :overtime_rules
+
+        # Document Management
+        resources :policy_documents do
+          member do
+            post :publish
+            post :archive
+            post :new_version
+            get :acknowledgement_report
+            post :remind
+          end
+        end
+
+        resources :document_requirements
+
+        resources :document_verifications, only: [:index, :show] do
+          member do
+            post :verify
+            post :reject
+          end
+          collection do
+            get :compliance_report
+          end
+        end
       end
     end
   end

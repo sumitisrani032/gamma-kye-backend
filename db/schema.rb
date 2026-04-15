@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_14_090001) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_15_100004) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -207,6 +207,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_14_090001) do
     t.index ["tenant_id"], name: "index_designations_on_tenant_id"
   end
 
+  create_table "document_requirements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "allowed_file_types", limit: 255
+    t.jsonb "applicable_ids", default: [], null: false
+    t.string "applicable_to", limit: 20, default: "all", null: false
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.string "document_type", limit: 50, null: false
+    t.boolean "has_expiry", default: false, null: false
+    t.boolean "is_active", default: true, null: false
+    t.boolean "is_mandatory", default: true, null: false
+    t.integer "max_file_size_mb"
+    t.string "name", limit: 255, null: false
+    t.uuid "tenant_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["document_type"], name: "index_document_requirements_on_document_type"
+    t.index ["tenant_id", "name"], name: "idx_doc_requirements_tenant_name", unique: true
+    t.index ["tenant_id"], name: "index_document_requirements_on_tenant_id"
+  end
+
   create_table "employee_bank_details", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "account_number", limit: 50, null: false
     t.string "account_type", limit: 20, default: "savings", null: false
@@ -258,17 +277,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_14_090001) do
     t.datetime "created_at", null: false
     t.text "description"
     t.string "document_name", limit: 255, null: false
+    t.uuid "document_requirement_id"
     t.string "document_type", limit: 50, null: false
     t.uuid "employee_id", null: false
     t.datetime "expires_at"
+    t.text "rejection_reason"
+    t.string "status", limit: 20, default: "pending", null: false
     t.uuid "tenant_id", null: false
     t.datetime "updated_at", null: false
     t.boolean "verified", default: false, null: false
     t.datetime "verified_at"
     t.uuid "verified_by_id"
     t.index ["attachment_id"], name: "index_employee_documents_on_attachment_id"
+    t.index ["document_requirement_id"], name: "index_employee_documents_on_document_requirement_id"
     t.index ["document_type"], name: "index_employee_documents_on_document_type"
     t.index ["employee_id"], name: "index_employee_documents_on_employee_id"
+    t.index ["status"], name: "index_employee_documents_on_status"
+    t.index ["tenant_id", "employee_id", "document_requirement_id"], name: "idx_emp_docs_tenant_emp_req", unique: true, where: "(document_requirement_id IS NOT NULL)"
     t.index ["tenant_id"], name: "index_employee_documents_on_tenant_id"
   end
 
@@ -593,6 +618,47 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_14_090001) do
     t.index ["resource"], name: "index_permissions_on_resource"
   end
 
+  create_table "policy_acknowledgements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "acknowledged_at"
+    t.datetime "created_at", null: false
+    t.uuid "employee_id", null: false
+    t.text "ip_address"
+    t.uuid "policy_document_id", null: false
+    t.string "status", limit: 20, default: "pending", null: false
+    t.uuid "tenant_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["employee_id"], name: "index_policy_acknowledgements_on_employee_id"
+    t.index ["policy_document_id"], name: "index_policy_acknowledgements_on_policy_document_id"
+    t.index ["status"], name: "index_policy_acknowledgements_on_status"
+    t.index ["tenant_id", "policy_document_id", "employee_id"], name: "idx_policy_acks_unique", unique: true
+    t.index ["tenant_id"], name: "index_policy_acknowledgements_on_tenant_id"
+  end
+
+  create_table "policy_documents", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.boolean "acknowledgement_required", default: false, null: false
+    t.jsonb "applicable_ids", default: [], null: false
+    t.string "applicable_to", limit: 20, default: "all", null: false
+    t.uuid "attachment_id", null: false
+    t.string "category", limit: 50, null: false
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.date "effective_date"
+    t.date "expiry_date"
+    t.uuid "previous_version_id"
+    t.datetime "published_at"
+    t.uuid "published_by_id"
+    t.string "status", limit: 20, default: "draft", null: false
+    t.uuid "tenant_id", null: false
+    t.string "title", limit: 255, null: false
+    t.datetime "updated_at", null: false
+    t.integer "version_number", default: 1, null: false
+    t.index ["attachment_id"], name: "index_policy_documents_on_attachment_id"
+    t.index ["category"], name: "index_policy_documents_on_category"
+    t.index ["status"], name: "index_policy_documents_on_status"
+    t.index ["tenant_id", "title", "version_number"], name: "idx_policy_docs_tenant_title_version", unique: true
+    t.index ["tenant_id"], name: "index_policy_documents_on_tenant_id"
+  end
+
   create_table "refresh_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "expires_at", null: false
@@ -796,6 +862,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_14_090001) do
   add_foreign_key "departments", "employees", column: "head_employee_id"
   add_foreign_key "departments", "tenants"
   add_foreign_key "designations", "tenants"
+  add_foreign_key "document_requirements", "tenants"
   add_foreign_key "employee_bank_details", "employees"
   add_foreign_key "employee_bank_details", "tenants"
   add_foreign_key "employee_custom_field_definitions", "tenants"
@@ -803,6 +870,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_14_090001) do
   add_foreign_key "employee_custom_field_values", "employees"
   add_foreign_key "employee_custom_field_values", "tenants"
   add_foreign_key "employee_documents", "attachments"
+  add_foreign_key "employee_documents", "document_requirements"
   add_foreign_key "employee_documents", "employees"
   add_foreign_key "employee_documents", "tenants"
   add_foreign_key "employee_documents", "users", column: "verified_by_id"
@@ -845,6 +913,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_14_090001) do
   add_foreign_key "overtime_records", "tenants"
   add_foreign_key "overtime_records", "users", column: "approved_by_id"
   add_foreign_key "overtime_rules", "tenants"
+  add_foreign_key "policy_acknowledgements", "employees"
+  add_foreign_key "policy_acknowledgements", "policy_documents"
+  add_foreign_key "policy_acknowledgements", "tenants"
+  add_foreign_key "policy_documents", "attachments"
+  add_foreign_key "policy_documents", "policy_documents", column: "previous_version_id"
+  add_foreign_key "policy_documents", "tenants"
+  add_foreign_key "policy_documents", "users", column: "published_by_id"
   add_foreign_key "refresh_tokens", "tenants"
   add_foreign_key "refresh_tokens", "users"
   add_foreign_key "role_permissions", "permissions"
