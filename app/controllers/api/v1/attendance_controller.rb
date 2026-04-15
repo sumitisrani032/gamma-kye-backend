@@ -31,7 +31,8 @@ module Api
         record = AttendanceService.clock_in(
           employee: employee,
           timestamp: params[:timestamp] ? Time.parse(params[:timestamp]) : Time.current,
-          source: params.fetch(:source, "web")
+          source: params.fetch(:source, "web"),
+          work_mode: params[:work_mode]
         )
         render_success(message: "Clocked in", attendance: AttendanceRecordSerializer.basic(record))
       rescue AttendanceService::AttendanceError => e
@@ -59,6 +60,60 @@ module Api
         month = params.fetch(:month, Date.current.month).to_i
         summary = AttendanceService.generate_monthly_summary(employee: employee, year: year, month: month)
         render_success(attendance_summary: AttendanceSummarySerializer.basic(summary))
+      end
+
+      # ── WFH (integrated into attendance) ───────────────────
+      def request_wfh
+        employee = current_user.employee
+        return render_error("Employee profile not found", status: :not_found) unless employee
+
+        wfh_request = WfhService.apply(
+          employee: employee,
+          date: Date.parse(params[:date]),
+          reason: params[:reason]
+        )
+
+        render_created(
+          message: wfh_request.status == "approved" ? "WFH marked for #{wfh_request.date}" : "WFH request submitted for approval",
+          wfh_request: WfhRequestSerializer.basic(wfh_request)
+        )
+      rescue WfhService::WfhError => e
+        render_error(e.message, status: :unprocessable_entity)
+      end
+
+      def cancel_wfh
+        employee = current_user.employee
+        return render_error("Employee profile not found", status: :not_found) unless employee
+
+        wfh_request = employee.wfh_requests.find(params[:id])
+        WfhService.cancel(wfh_request: wfh_request, reason: params[:reason])
+        render_success(message: "WFH request cancelled", wfh_request: WfhRequestSerializer.basic(wfh_request.reload))
+      rescue WfhService::WfhError => e
+        render_error(e.message, status: :unprocessable_entity)
+      end
+
+      def wfh_requests
+        employee = current_user.employee
+        return render_error("Employee profile not found", status: :not_found) unless employee
+
+        requests = employee.wfh_requests.order(date: :desc)
+        requests = requests.where(status: params[:status]) if params[:status].present?
+        requests = requests.for_month(params[:year].to_i, params[:month].to_i) if params[:year].present? && params[:month].present?
+
+        render_success(wfh_requests: requests.map { |r| WfhRequestSerializer.basic(r) })
+      end
+
+      def wfh_policy
+        employee = current_user.employee
+        return render_error("Employee profile not found", status: :not_found) unless employee
+
+        policy = WfhService.policy_for(employee: employee)
+
+        if policy
+          render_success(wfh_policy: WfhPolicySerializer.employee_view(policy))
+        else
+          render_success(wfh_policy: nil, message: "No WFH policy applicable to you")
+        end
       end
     end
   end

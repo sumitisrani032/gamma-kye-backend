@@ -11,6 +11,7 @@ module Api
           attendance_auto_clockout leave_requires_reason
           max_leave_advance_days password_min_length
           employee_directory_visibility
+          wfh_enabled
         ].freeze
 
         def show
