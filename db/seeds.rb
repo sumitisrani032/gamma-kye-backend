@@ -357,8 +357,9 @@ if expense_wf.workflow_steps.empty?
 end
 puts "  ✓ #{WorkflowDefinition.where(tenant: tenant).count} workflows"
 
-# ─── 13. Attendance Records (last 7 working days) ──────────
+# ─── 13. Attendance Records with Sessions (last 7 working days) ──
 puts "\n--- Seeding attendance ---"
+AttendanceSession.joins(:attendance_record).where(attendance_records: { tenant_id: tenant.id }).destroy_all
 AttendanceRecord.where(tenant: tenant).destroy_all
 
 active_employees = Employee.where(tenant: tenant, employment_status: "active")
@@ -366,20 +367,40 @@ working_days = (1..10).map { |i| Date.current - i }.reject { |d| d.saturday? || 
 
 active_employees.each do |emp|
   working_days.each do |date|
-    base_in = date.to_time.change(hour: 9, min: 20 + rand(20))
-    base_out = date.to_time.change(hour: 18, min: 15 + rand(30))
-    hours = ((base_out - base_in) / 3600.0).round(2)
+    morning_in = date.to_time.change(hour: 9, min: 20 + rand(20))
+    morning_out = date.to_time.change(hour: 13, min: rand(15))
+    afternoon_in = date.to_time.change(hour: 13, min: 30 + rand(30))
+    afternoon_out = date.to_time.change(hour: 18, min: 15 + rand(30))
 
-    AttendanceRecord.create!(
+    session1_hours = ((morning_out - morning_in) / 3600.0).round(2)
+    session2_hours = ((afternoon_out - afternoon_in) / 3600.0).round(2)
+    effective = (session1_hours + session2_hours).round(2)
+    gross = ((afternoon_out - morning_in) / 3600.0).round(2)
+
+    record = AttendanceRecord.create!(
       tenant: tenant, employee: emp, shift: general_shift, date: date,
-      clock_in: base_in, clock_out: base_out,
-      total_hours: hours, effective_hours: hours,
+      clock_in: morning_in, clock_out: afternoon_out,
+      total_hours: gross, effective_hours: effective,
       status: "present", source: "web",
-      is_late: base_in.min > 45, late_minutes: [base_in.min - 45, 0].max
+      is_late: morning_in.min > 45, late_minutes: [ morning_in.min - 45, 0 ].max
+    )
+
+    # Morning session
+    AttendanceSession.create!(
+      tenant: tenant, attendance_record: record, employee: emp,
+      clock_in: morning_in, clock_out: morning_out, hours: session1_hours,
+      source: "web", session_number: 1
+    )
+
+    # Afternoon session
+    AttendanceSession.create!(
+      tenant: tenant, attendance_record: record, employee: emp,
+      clock_in: afternoon_in, clock_out: afternoon_out, hours: session2_hours,
+      source: "web", session_number: 2
     )
   end
 end
-puts "  ✓ #{AttendanceRecord.where(tenant: tenant).count} records (#{active_employees.count} employees × #{working_days.size} days)"
+puts "  ✓ #{AttendanceRecord.where(tenant: tenant).count} records, #{AttendanceSession.joins(:attendance_record).where(attendance_records: { tenant_id: tenant.id }).count} sessions (2 per day)"
 
 # ─── 14. Leave Requests ────────────────────────────────────
 puts "\n--- Seeding leave requests ---"
