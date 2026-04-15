@@ -15,7 +15,12 @@ module Api
         end
 
         def create
-          assignment = ShiftAssignment.create!(assignment_params.merge(assigned_by: current_user))
+          assignment = ShiftAssignmentService.assign(
+            employee_id: params.dig(:shift_assignment, :employee_id),
+            shift_id: params.dig(:shift_assignment, :shift_id),
+            effective_from: params.dig(:shift_assignment, :effective_from) || Date.current,
+            assigned_by: current_user
+          )
           render_created(message: "Shift assigned", shift_assignment: serialize(assignment))
         end
 
