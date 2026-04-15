@@ -166,7 +166,23 @@ class RbacSeedService
     { resource: "employee_document", action: "read", scope: "self", description: "View own documents" },
     { resource: "employee_document", action: "update", scope: "self", description: "Update own documents" },
     { resource: "employee_document", action: "verify", scope: "global", description: "Verify any employee document" },
-    { resource: "employee_document", action: "verify", scope: "department", description: "Verify dept employee documents" }
+    { resource: "employee_document", action: "verify", scope: "department", description: "Verify dept employee documents" },
+
+    # --- WFH (integrated into attendance) ---
+    { resource: "wfh_request", action: "create", scope: "self", description: "Request WFH" },
+    { resource: "wfh_request", action: "read", scope: "global", description: "View all WFH requests" },
+    { resource: "wfh_request", action: "read", scope: "department", description: "View department WFH requests" },
+    { resource: "wfh_request", action: "read", scope: "team", description: "View team WFH requests" },
+    { resource: "wfh_request", action: "read", scope: "self", description: "View own WFH requests" },
+    { resource: "wfh_request", action: "approve", scope: "global", description: "Approve any WFH request" },
+    { resource: "wfh_request", action: "approve", scope: "department", description: "Approve department WFH requests" },
+    { resource: "wfh_request", action: "approve", scope: "team", description: "Approve team WFH requests" },
+
+    # --- WFH Policy Config ---
+    { resource: "wfh_policy", action: "create", scope: "global", description: "Create WFH policies" },
+    { resource: "wfh_policy", action: "read", scope: "global", description: "View WFH policies" },
+    { resource: "wfh_policy", action: "update", scope: "global", description: "Update WFH policies" },
+    { resource: "wfh_policy", action: "delete", scope: "global", description: "Delete WFH policies" }
   ].freeze
 
   # System roles created for every tenant with their permission sets
@@ -199,7 +215,10 @@ class RbacSeedService
           # Document Management: full policy + requirement CRUD, global doc verification
           (p[:resource].in?(%w[policy_document document_requirement]) && p[:scope] == "global") ||
           (p[:resource] == "policy_acknowledgement" && p[:action] == "read" && p[:scope] == "global") ||
-          (p[:resource] == "employee_document" && p[:scope] == "global")
+          (p[:resource] == "employee_document" && p[:scope] == "global") ||
+          # WFH: global read + approve + policy CRUD
+          (p[:resource] == "wfh_request" && p[:scope] == "global") ||
+          (p[:resource] == "wfh_policy" && p[:scope] == "global")
         }
       }
     },
@@ -227,7 +246,10 @@ class RbacSeedService
           (p[:resource] == "policy_document" && p[:action].in?(%w[read update]) && p[:scope] == "global") ||
           (p[:resource] == "policy_acknowledgement" && p[:action] == "read" && p[:scope] == "global") ||
           (p[:resource] == "document_requirement" && p[:action] == "read" && p[:scope] == "global") ||
-          (p[:resource] == "employee_document" && p[:scope].in?(%w[department self]))
+          (p[:resource] == "employee_document" && p[:scope].in?(%w[department self])) ||
+          # WFH: department read + approve + policy read
+          (p[:resource] == "wfh_request" && p[:scope].in?(%w[department self])) ||
+          (p[:resource] == "wfh_policy" && p[:action] == "read" && p[:scope] == "global")
         }
       }
     },
@@ -252,7 +274,9 @@ class RbacSeedService
           (p[:resource] == "policy_document" && p[:action] == "read" && p[:scope] == "self") ||
           (p[:resource] == "policy_acknowledgement" && p[:scope] == "self") ||
           (p[:resource] == "document_requirement" && p[:action] == "read" && p[:scope] == "self") ||
-          (p[:resource] == "employee_document" && p[:scope] == "self")
+          (p[:resource] == "employee_document" && p[:scope] == "self") ||
+          # WFH: team read + approve + self create
+          (p[:resource] == "wfh_request" && p[:scope].in?(%w[team self]))
         }
       }
     },

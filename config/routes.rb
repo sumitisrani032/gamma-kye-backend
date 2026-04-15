@@ -72,6 +72,11 @@ Rails.application.routes.draw do
           post :clock_out
           get :today
           get :monthly_summary
+          # WFH (integrated into attendance)
+          post :request_wfh
+          post "cancel_wfh/:id", action: :cancel_wfh, as: :cancel_wfh
+          get :wfh_requests
+          get :wfh_policy
         end
       end
 
@@ -155,6 +160,9 @@ Rails.application.routes.draw do
         resources :shifts
         resources :shift_assignments, only: [ :index, :create, :update, :destroy ]
         resources :overtime_rules
+
+        # WFH Policy Config
+        resources :wfh_policies
 
         # Document Management
         resources :policy_documents do
