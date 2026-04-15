@@ -115,7 +115,8 @@ class WorkflowService
     ENTITY_CALLBACKS = {
       "leave_request" => ->(instance) { LeaveService.on_workflow_complete(instance) },
       "attendance_regularization" => ->(instance) { AttendanceRegularizationService.on_workflow_complete(instance) },
-      "employee_document_submission" => ->(instance) { DocumentCollectionService.on_workflow_complete(instance) }
+      "employee_document_submission" => ->(instance) { DocumentCollectionService.on_workflow_complete(instance) },
+      "wfh_request" => ->(instance) { WfhService.on_workflow_complete(instance) }
     }.freeze
 
     def trigger_entity_callback(instance)
