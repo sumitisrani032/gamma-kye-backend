@@ -48,7 +48,8 @@ class EmployeeSerializer
       reporting_manager: employee.reporting_manager ? directory(employee.reporting_manager) : nil,
       date_of_joining: employee.date_of_joining,
       employment_type: employee.employment_type,
-      employment_status: employee.employment_status }
+      employment_status: employee.employment_status,
+      work_mode: employee.work_mode }
   end
 
   # Full profile — what HR/Admin or the employee themselves can see

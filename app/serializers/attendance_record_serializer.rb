@@ -1,6 +1,7 @@
 class AttendanceRecordSerializer
   def self.basic(record)
     { id: record.id, date: record.date, status: record.status,
+      work_mode: record.work_mode, work_mode_source: record.work_mode_source,
       clock_in: record.clock_in, clock_out: record.clock_out,
       total_hours: record.total_hours, effective_hours: record.effective_hours,
       source: record.source, is_late: record.is_late, late_minutes: record.late_minutes,
