@@ -2,11 +2,11 @@ module Api
   module V1
     module Manage
       class CompaniesController < Api::BaseController
-        before_action -> { authorize!("company", "read") }, only: [:index, :show]
-        before_action -> { authorize!("company", "create") }, only: [:create]
-        before_action -> { authorize!("company", "update") }, only: [:update]
-        before_action -> { authorize!("company", "delete") }, only: [:destroy]
-        before_action :set_company, only: [:show, :update, :destroy]
+        before_action -> { authorize!("company", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("company", "create") }, only: [ :create ]
+        before_action -> { authorize!("company", "update") }, only: [ :update ]
+        before_action -> { authorize!("company", "delete") }, only: [ :destroy ]
+        before_action :set_company, only: [ :show, :update, :destroy ]
 
         def index
           companies = Company.all

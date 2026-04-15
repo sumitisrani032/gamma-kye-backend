@@ -166,7 +166,7 @@ class RbacSeedService
     { resource: "employee_document", action: "read", scope: "self", description: "View own documents" },
     { resource: "employee_document", action: "update", scope: "self", description: "Update own documents" },
     { resource: "employee_document", action: "verify", scope: "global", description: "Verify any employee document" },
-    { resource: "employee_document", action: "verify", scope: "department", description: "Verify dept employee documents" },
+    { resource: "employee_document", action: "verify", scope: "department", description: "Verify dept employee documents" }
   ].freeze
 
   # System roles created for every tenant with their permission sets
@@ -177,7 +177,7 @@ class RbacSeedService
     },
     "HR Director" => {
       description: "Senior HR leader with global access to all HR modules",
-      permissions: -> (perms) {
+      permissions: ->(perms) {
         # Phase 0: core HR resources (global), workflows, files, audit
         # Phase 1: org structure (read/update), leave config (all), attendance config (all), regularization approvals
         perms.select { |p|
@@ -205,7 +205,7 @@ class RbacSeedService
     },
     "HR Manager" => {
       description: "Manages HR operations for assigned departments",
-      permissions: -> (perms) {
+      permissions: ->(perms) {
         # Phase 0: employee/leave/attendance at department scope, user read, workflow read
         # Phase 1: org structure read, leave config read, attendance config read, regularization at department
         perms.select { |p|
@@ -233,7 +233,7 @@ class RbacSeedService
     },
     "Department Manager" => {
       description: "Manages their team — approve leaves, view attendance, do reviews",
-      permissions: -> (perms) {
+      permissions: ->(perms) {
         # Phase 0: employee/leave/attendance at team scope
         # Phase 1: org structure read (for dropdowns only — NOT config pages)
         # Removed: leave_type, holiday_calendar, shift read — operational APIs return this inline
@@ -258,7 +258,7 @@ class RbacSeedService
     },
     "Employee" => {
       description: "Standard employee with self-service access",
-      permissions: -> (perms) {
+      permissions: ->(perms) {
         perms.select { |p|
           p[:scope] == "self" ||
           # Org structure read for profile context and dropdowns
@@ -295,10 +295,10 @@ class RbacSeedService
         # Resolve permissions
         perm_ids = if config[:permissions] == :all
                      all_permissions.map { |p| p[:id] }
-                   else
+        else
                      matched = config[:permissions].call(all_permissions)
                      matched.map { |p| p[:id] }
-                   end
+        end
 
         # Full sync — add missing, remove stale
         existing_ids = role.role_permissions.pluck(:permission_id)

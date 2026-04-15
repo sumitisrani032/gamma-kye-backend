@@ -19,7 +19,7 @@ module Api
         when "team_only"
           my_employee = current_user.employee
           if my_employee
-            team_ids = Employee.reporting_to(my_employee.id).pluck(:id) + [my_employee.id]
+            team_ids = Employee.reporting_to(my_employee.id).pluck(:id) + [ my_employee.id ]
             employees = employees.where(id: team_ids)
           end
         end
@@ -40,8 +40,8 @@ module Api
         employees = employees.where(designation_id: params[:designation_id]) if params[:designation_id].present?
 
         # Pagination
-        page = [params.fetch(:page, 1).to_i, 1].max
-        per_page = [[params.fetch(:per_page, 25).to_i, 1].max, 100].min
+        page = [ params.fetch(:page, 1).to_i, 1 ].max
+        per_page = [ [ params.fetch(:per_page, 25).to_i, 1 ].max, 100 ].min
         total = employees.count
         employees = employees.order(:first_name, :last_name)
                              .offset((page - 1) * per_page)
@@ -61,9 +61,9 @@ module Api
         # Field-level access: global scope or self → full profile; others → public only
         serialized = if scope == "global" || is_self
                        EmployeeSerializer.profile_full(employee)
-                     else
+        else
                        EmployeeSerializer.profile_public(employee)
-                     end
+        end
 
         render_success(employee: serialized)
       end

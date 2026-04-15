@@ -2,11 +2,11 @@ module Api
   module V1
     module Manage
       class HolidayCalendarsController < Api::BaseController
-        before_action -> { authorize!("holiday_calendar", "read") }, only: [:index, :show]
-        before_action -> { authorize!("holiday_calendar", "create") }, only: [:create]
-        before_action -> { authorize!("holiday_calendar", "update") }, only: [:update]
-        before_action -> { authorize!("holiday_calendar", "delete") }, only: [:destroy]
-        before_action :set_calendar, only: [:show, :update, :destroy]
+        before_action -> { authorize!("holiday_calendar", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("holiday_calendar", "create") }, only: [ :create ]
+        before_action -> { authorize!("holiday_calendar", "update") }, only: [ :update ]
+        before_action -> { authorize!("holiday_calendar", "delete") }, only: [ :destroy ]
+        before_action :set_calendar, only: [ :show, :update, :destroy ]
 
         def index
           calendars = HolidayCalendar.includes(:holidays, :location)

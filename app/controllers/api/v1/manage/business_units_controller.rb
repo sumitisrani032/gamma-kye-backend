@@ -2,11 +2,11 @@ module Api
   module V1
     module Manage
       class BusinessUnitsController < Api::BaseController
-        before_action -> { authorize!("business_unit", "read") }, only: [:index, :show]
-        before_action -> { authorize!("business_unit", "create") }, only: [:create]
-        before_action -> { authorize!("business_unit", "update") }, only: [:update]
-        before_action -> { authorize!("business_unit", "delete") }, only: [:destroy]
-        before_action :set_business_unit, only: [:show, :update, :destroy]
+        before_action -> { authorize!("business_unit", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("business_unit", "create") }, only: [ :create ]
+        before_action -> { authorize!("business_unit", "update") }, only: [ :update ]
+        before_action -> { authorize!("business_unit", "delete") }, only: [ :destroy ]
+        before_action :set_business_unit, only: [ :show, :update, :destroy ]
 
         def index
           render_success(business_units: BusinessUnit.all.map { |b| BusinessUnitSerializer.basic(b) })

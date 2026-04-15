@@ -1,7 +1,7 @@
 module Api
   module V1
     class WorkflowInstancesController < Api::BaseController
-      before_action :set_instance, only: [:show, :approve, :reject, :cancel]
+      before_action :set_instance, only: [ :show, :approve, :reject, :cancel ]
 
       def index
         instances = WorkflowInstance.includes(:workflow_definition, :initiated_by)

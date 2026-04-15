@@ -45,10 +45,10 @@ class LeaveBalanceCalculator
       )
 
       monthly_amount = case policy.accrual_type
-                       when "monthly" then policy.monthly_accrual || (policy.annual_quota / 12.0)
-                       when "quarterly" then (month % 3 == 1) ? (policy.annual_quota / 4.0) : 0
-                       when "annual" then (month == 1) ? policy.annual_quota : 0
-                       end
+      when "monthly" then policy.monthly_accrual || (policy.annual_quota / 12.0)
+      when "quarterly" then (month % 3 == 1) ? (policy.annual_quota / 4.0) : 0
+      when "annual" then (month == 1) ? policy.annual_quota : 0
+      end
 
       balance.accrued = (balance.accrued || 0) + monthly_amount
       balance.recalculate!
@@ -60,8 +60,8 @@ class LeaveBalanceCalculator
       old_balance = LeaveBalance.find_by(employee: employee, leave_type: leave_type, year: from_year)
       return unless old_balance
 
-      carry = [old_balance.balance, leave_type.max_carry_forward_days].compact.min
-      carry = [carry, 0].max
+      carry = [ old_balance.balance, leave_type.max_carry_forward_days ].compact.min
+      carry = [ carry, 0 ].max
 
       new_balance = LeaveBalance.find_or_initialize_by(
         tenant: Current.tenant,
@@ -89,7 +89,7 @@ class LeaveBalanceCalculator
         annual_quota * (remaining_months / 12.0)
       when "15th_cutoff"
         month = joining_date.day <= 15 ? joining_date.month : joining_date.month + 1
-        remaining_months = [12 - month + 1, 0].max
+        remaining_months = [ 12 - month + 1, 0 ].max
         annual_quota * (remaining_months / 12.0)
       else
         annual_quota

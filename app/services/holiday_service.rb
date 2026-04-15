@@ -3,7 +3,7 @@ class HolidayService
     def holidays_for_employee(employee:, start_date:, end_date:)
       calendars = HolidayCalendar.active
                     .where("year >= ? AND year <= ?", start_date.year, end_date.year)
-                    .where(location_id: [employee.location_id, nil])
+                    .where(location_id: [ employee.location_id, nil ])
 
       Holiday.where(holiday_calendar: calendars)
              .where(date: start_date..end_date)

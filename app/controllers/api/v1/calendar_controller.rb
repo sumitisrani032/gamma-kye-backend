@@ -18,7 +18,7 @@ module Api
       end
 
       def upcoming
-        limit = [params.fetch(:limit, 5).to_i, 20].min
+        limit = [ params.fetch(:limit, 5).to_i, 20 ].min
         render_success(holidays: CalendarService.upcoming_holidays(employee: @employee, limit: limit))
       end
 

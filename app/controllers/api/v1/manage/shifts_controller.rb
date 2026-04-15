@@ -2,11 +2,11 @@ module Api
   module V1
     module Manage
       class ShiftsController < Api::BaseController
-        before_action -> { authorize!("shift", "read") }, only: [:index, :show]
-        before_action -> { authorize!("shift", "create") }, only: [:create]
-        before_action -> { authorize!("shift", "update") }, only: [:update]
-        before_action -> { authorize!("shift", "delete") }, only: [:destroy]
-        before_action :set_shift, only: [:show, :update, :destroy]
+        before_action -> { authorize!("shift", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("shift", "create") }, only: [ :create ]
+        before_action -> { authorize!("shift", "update") }, only: [ :update ]
+        before_action -> { authorize!("shift", "delete") }, only: [ :destroy ]
+        before_action :set_shift, only: [ :show, :update, :destroy ]
 
         def index
           shifts = Shift.all

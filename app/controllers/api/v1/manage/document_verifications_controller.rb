@@ -2,9 +2,9 @@ module Api
   module V1
     module Manage
       class DocumentVerificationsController < Api::BaseController
-        before_action -> { authorize!("employee_document", "read", scope: "department") }, only: [:index, :show, :compliance_report]
-        before_action -> { authorize!("employee_document", "verify") }, only: [:verify, :reject]
-        before_action :set_document, only: [:show, :verify, :reject]
+        before_action -> { authorize!("employee_document", "read", scope: "department") }, only: [ :index, :show, :compliance_report ]
+        before_action -> { authorize!("employee_document", "verify") }, only: [ :verify, :reject ]
+        before_action :set_document, only: [ :show, :verify, :reject ]
 
         def index
           docs = EmployeeDocument.includes(:employee, :attachment, :document_requirement).order(created_at: :desc)

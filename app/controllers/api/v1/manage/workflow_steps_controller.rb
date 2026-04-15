@@ -4,7 +4,7 @@ module Api
       class WorkflowStepsController < Api::BaseController
         before_action -> { authorize!("workflow", "update") }
         before_action :set_definition
-        before_action :set_step, only: [:update, :destroy]
+        before_action :set_step, only: [ :update, :destroy ]
 
         def create
           step = @definition.workflow_steps.create!(step_params)

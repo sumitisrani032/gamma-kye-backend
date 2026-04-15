@@ -48,7 +48,7 @@ class Employee < ApplicationRecord
   scope :reporting_to, ->(manager_id) { where(reporting_manager_id: manager_id) }
 
   def full_name
-    [first_name, middle_name, last_name].compact_blank.join(" ")
+    [ first_name, middle_name, last_name ].compact_blank.join(" ")
   end
 
   def active_employee?
@@ -76,7 +76,7 @@ class Employee < ApplicationRecord
   def reporting_manager_not_circular
     return unless reporting_manager_id.present?
 
-    visited = Set.new([id])
+    visited = Set.new([ id ])
     current = reporting_manager_id
 
     while current.present?

@@ -2,11 +2,11 @@ module Api
   module V1
     module Manage
       class DocumentRequirementsController < Api::BaseController
-        before_action -> { authorize!("document_requirement", "read") }, only: [:index, :show]
-        before_action -> { authorize!("document_requirement", "create") }, only: [:create]
-        before_action -> { authorize!("document_requirement", "update") }, only: [:update]
-        before_action -> { authorize!("document_requirement", "delete") }, only: [:destroy]
-        before_action :set_requirement, only: [:show, :update, :destroy]
+        before_action -> { authorize!("document_requirement", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("document_requirement", "create") }, only: [ :create ]
+        before_action -> { authorize!("document_requirement", "update") }, only: [ :update ]
+        before_action -> { authorize!("document_requirement", "delete") }, only: [ :destroy ]
+        before_action :set_requirement, only: [ :show, :update, :destroy ]
 
         def index
           reqs = DocumentRequirement.all

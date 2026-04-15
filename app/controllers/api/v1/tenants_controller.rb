@@ -1,8 +1,8 @@
 module Api
   module V1
     class TenantsController < Api::BaseController
-      skip_before_action :require_tenant!, only: [:check]
-      skip_before_action :authenticate_user!, only: [:check]
+      skip_before_action :require_tenant!, only: [ :check ]
+      skip_before_action :authenticate_user!, only: [ :check ]
 
       def show
         render_success(

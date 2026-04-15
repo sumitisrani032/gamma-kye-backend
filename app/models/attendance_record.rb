@@ -9,7 +9,7 @@ class AttendanceRecord < ApplicationRecord
 
   has_many :attendance_regularizations, dependent: :destroy
 
-  validates :date, presence: true, uniqueness: { scope: [:tenant_id, :employee_id] }
+  validates :date, presence: true, uniqueness: { scope: [ :tenant_id, :employee_id ] }
   validates :status, presence: true, inclusion: { in: STATUSES }
   validates :source, inclusion: { in: SOURCES }, allow_nil: true
 

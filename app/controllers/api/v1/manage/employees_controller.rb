@@ -2,13 +2,13 @@ module Api
   module V1
     module Manage
       class EmployeesController < Api::BaseController
-        before_action -> { authorize!("employee", "read", scope: "department") }, only: [:index, :show]
-        before_action -> { authorize!("employee", "create") }, only: [:create]
-        before_action -> { authorize!("employee", "update", scope: "department") }, only: [:update]
-        before_action -> { authorize!("employee", "update", scope: "global") }, only: [:promote, :transfer, :change_manager, :update_account, :set_password]
-        before_action -> { authorize!("employee", "delete") }, only: [:offboard]
-        before_action -> { authorize!("role", "assign") }, only: [:assign_role, :remove_role]
-        before_action :set_employee, only: [:show, :update, :promote, :transfer, :change_manager, :offboard, :assign_role, :remove_role, :update_account, :set_password]
+        before_action -> { authorize!("employee", "read", scope: "department") }, only: [ :index, :show ]
+        before_action -> { authorize!("employee", "create") }, only: [ :create ]
+        before_action -> { authorize!("employee", "update", scope: "department") }, only: [ :update ]
+        before_action -> { authorize!("employee", "update", scope: "global") }, only: [ :promote, :transfer, :change_manager, :update_account, :set_password ]
+        before_action -> { authorize!("employee", "delete") }, only: [ :offboard ]
+        before_action -> { authorize!("role", "assign") }, only: [ :assign_role, :remove_role ]
+        before_action :set_employee, only: [ :show, :update, :promote, :transfer, :change_manager, :offboard, :assign_role, :remove_role, :update_account, :set_password ]
 
         def index
           scope = authorization_scope("employee", "read")

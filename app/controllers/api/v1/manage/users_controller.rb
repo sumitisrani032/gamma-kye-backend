@@ -2,10 +2,10 @@ module Api
   module V1
     module Manage
       class UsersController < Api::BaseController
-        before_action -> { authorize!("user", "read") }, only: [:index, :show]
-        before_action -> { authorize!("user", "update") }, only: [:update]
-        before_action -> { authorize!("role", "assign") }, only: [:assign_role, :remove_role]
-        before_action :set_user, only: [:show, :update, :assign_role, :remove_role]
+        before_action -> { authorize!("user", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("user", "update") }, only: [ :update ]
+        before_action -> { authorize!("role", "assign") }, only: [ :assign_role, :remove_role ]
+        before_action :set_user, only: [ :show, :update, :assign_role, :remove_role ]
 
         def index
           users = User.includes(user_roles: :role)

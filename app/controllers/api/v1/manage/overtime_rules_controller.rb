@@ -2,10 +2,10 @@ module Api
   module V1
     module Manage
       class OvertimeRulesController < Api::BaseController
-        before_action -> { authorize!("overtime_rule", "read") }, only: [:index, :show]
-        before_action -> { authorize!("overtime_rule", "create") }, only: [:create]
-        before_action -> { authorize!("overtime_rule", "update") }, only: [:update]
-        before_action :set_rule, only: [:show, :update]
+        before_action -> { authorize!("overtime_rule", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("overtime_rule", "create") }, only: [ :create ]
+        before_action -> { authorize!("overtime_rule", "update") }, only: [ :update ]
+        before_action :set_rule, only: [ :show, :update ]
 
         def index
           render_success(overtime_rules: OvertimeRule.all.map { |r|

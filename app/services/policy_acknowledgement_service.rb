@@ -33,7 +33,7 @@ class PolicyAcknowledgementService
     end
 
     def compliance_report(policy_document:)
-      acks = policy_document.acknowledgements.includes(employee: [:designation, :department])
+      acks = policy_document.acknowledgements.includes(employee: [ :designation, :department ])
 
       {
         policy: { id: policy_document.id, title: policy_document.title, version: policy_document.version_number },

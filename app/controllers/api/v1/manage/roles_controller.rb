@@ -2,11 +2,11 @@ module Api
   module V1
     module Manage
       class RolesController < Api::BaseController
-        before_action -> { authorize!("role", "read") }, only: [:index, :show]
-        before_action -> { authorize!("role", "create") }, only: [:create]
-        before_action -> { authorize!("role", "update") }, only: [:update, :assign_permissions]
-        before_action -> { authorize!("role", "delete") }, only: [:destroy]
-        before_action :set_role, only: [:show, :update, :destroy, :assign_permissions]
+        before_action -> { authorize!("role", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("role", "create") }, only: [ :create ]
+        before_action -> { authorize!("role", "update") }, only: [ :update, :assign_permissions ]
+        before_action -> { authorize!("role", "delete") }, only: [ :destroy ]
+        before_action :set_role, only: [ :show, :update, :destroy, :assign_permissions ]
 
         def index
           roles = Role.includes(:role_permissions, :user_roles)

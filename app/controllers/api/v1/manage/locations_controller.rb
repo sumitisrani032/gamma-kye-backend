@@ -2,11 +2,11 @@ module Api
   module V1
     module Manage
       class LocationsController < Api::BaseController
-        before_action -> { authorize!("location", "read") }, only: [:index, :show]
-        before_action -> { authorize!("location", "create") }, only: [:create]
-        before_action -> { authorize!("location", "update") }, only: [:update]
-        before_action -> { authorize!("location", "delete") }, only: [:destroy]
-        before_action :set_location, only: [:show, :update, :destroy]
+        before_action -> { authorize!("location", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("location", "create") }, only: [ :create ]
+        before_action -> { authorize!("location", "update") }, only: [ :update ]
+        before_action -> { authorize!("location", "delete") }, only: [ :destroy ]
+        before_action :set_location, only: [ :show, :update, :destroy ]
 
         def index
           render_success(locations: Location.all.map { |l| LocationSerializer.basic(l) })

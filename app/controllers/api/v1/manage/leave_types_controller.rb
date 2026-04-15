@@ -2,11 +2,11 @@ module Api
   module V1
     module Manage
       class LeaveTypesController < Api::BaseController
-        before_action -> { authorize!("leave_type", "read") }, only: [:index, :show]
-        before_action -> { authorize!("leave_type", "create") }, only: [:create]
-        before_action -> { authorize!("leave_type", "update") }, only: [:update]
-        before_action -> { authorize!("leave_type", "delete") }, only: [:destroy]
-        before_action :set_leave_type, only: [:show, :update, :destroy]
+        before_action -> { authorize!("leave_type", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("leave_type", "create") }, only: [ :create ]
+        before_action -> { authorize!("leave_type", "update") }, only: [ :update ]
+        before_action -> { authorize!("leave_type", "delete") }, only: [ :destroy ]
+        before_action :set_leave_type, only: [ :show, :update, :destroy ]
 
         def index
           types = LeaveType.all

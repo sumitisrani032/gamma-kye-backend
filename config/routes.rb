@@ -3,7 +3,7 @@ Rails.application.routes.draw do
 
   namespace :api do
     namespace :v1 do
-      resource :tenant, only: [:show] do
+      resource :tenant, only: [ :show ] do
         get :check, on: :collection
         get :setup_status, on: :member
         post :complete_setup, on: :member
@@ -19,7 +19,7 @@ Rails.application.routes.draw do
       end
 
       # Phase 0: Workflows, Notifications, Attachments
-      resources :workflow_instances, only: [:index, :show] do
+      resources :workflow_instances, only: [ :index, :show ] do
         member do
           post :approve
           post :reject
@@ -27,7 +27,7 @@ Rails.application.routes.draw do
         end
       end
 
-      resources :notifications, only: [:index] do
+      resources :notifications, only: [ :index ] do
         member do
           patch :mark_read
         end
@@ -36,10 +36,10 @@ Rails.application.routes.draw do
         end
       end
 
-      resources :attachments, only: [:create, :show, :destroy]
+      resources :attachments, only: [ :create, :show, :destroy ]
 
       # Phase 1: Employee self-service
-      resource :my_profile, only: [:show, :update], controller: "my_profile" do
+      resource :my_profile, only: [ :show, :update ], controller: "my_profile" do
         get :personal_details
         patch :update_personal_details
         get :bank_details
@@ -48,9 +48,9 @@ Rails.application.routes.draw do
         get :attendance_summary
       end
 
-      resources :employees, only: [:index, :show]
+      resources :employees, only: [ :index, :show ]
 
-      resources :leave_requests, only: [:index, :show, :create] do
+      resources :leave_requests, only: [ :index, :show, :create ] do
         member do
           post :cancel
         end
@@ -66,7 +66,7 @@ Rails.application.routes.draw do
         get :upcoming, on: :collection
       end
 
-      resources :attendance, only: [:index], controller: "attendance" do
+      resources :attendance, only: [ :index ], controller: "attendance" do
         collection do
           post :clock_in
           post :clock_out
@@ -75,14 +75,14 @@ Rails.application.routes.draw do
         end
       end
 
-      resources :attendance_regularizations, only: [:index, :show, :create] do
+      resources :attendance_regularizations, only: [ :index, :show, :create ] do
         member do
           post :cancel
         end
       end
 
       # Document Management: Employee-facing
-      resources :policy_documents, only: [:index, :show] do
+      resources :policy_documents, only: [ :index, :show ] do
         member do
           post :acknowledge
         end
@@ -91,7 +91,7 @@ Rails.application.routes.draw do
         end
       end
 
-      resources :my_documents, only: [:index, :show, :create, :update], controller: "my_documents" do
+      resources :my_documents, only: [ :index, :show, :create, :update ], controller: "my_documents" do
         collection do
           get :requirements
         end
@@ -100,23 +100,23 @@ Rails.application.routes.draw do
       # Tenant management endpoints
       namespace :manage do
         # Tenant settings
-        resource :tenant_settings, only: [:show, :update], controller: "tenant_settings"
+        resource :tenant_settings, only: [ :show, :update ], controller: "tenant_settings"
 
         # Phase 0
         resources :roles do
           put :permissions, to: "roles#assign_permissions", on: :member
         end
-        resources :permissions, only: [:index]
-        resources :users, only: [:index, :show, :update] do
+        resources :permissions, only: [ :index ]
+        resources :users, only: [ :index, :show, :update ] do
           member do
             post :assign_role
             delete :remove_role
           end
         end
         resources :workflow_definitions do
-          resources :steps, controller: "workflow_steps", only: [:create, :update, :destroy]
+          resources :steps, controller: "workflow_steps", only: [ :create, :update, :destroy ]
         end
-        resources :audit_logs, only: [:index, :show]
+        resources :audit_logs, only: [ :index, :show ]
 
         # Phase 1: Organization Structure
         resources :companies
@@ -148,12 +148,12 @@ Rails.application.routes.draw do
         resources :leave_types
         resources :leave_policies
         resources :holiday_calendars do
-          resources :holidays, only: [:index, :create, :update, :destroy]
+          resources :holidays, only: [ :index, :create, :update, :destroy ]
         end
 
         # Phase 1: Attendance Config
         resources :shifts
-        resources :shift_assignments, only: [:index, :create, :update, :destroy]
+        resources :shift_assignments, only: [ :index, :create, :update, :destroy ]
         resources :overtime_rules
 
         # Document Management
@@ -169,7 +169,7 @@ Rails.application.routes.draw do
 
         resources :document_requirements
 
-        resources :document_verifications, only: [:index, :show] do
+        resources :document_verifications, only: [ :index, :show ] do
           member do
             post :verify
             post :reject

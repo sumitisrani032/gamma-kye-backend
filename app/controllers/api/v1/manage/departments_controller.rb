@@ -2,11 +2,11 @@ module Api
   module V1
     module Manage
       class DepartmentsController < Api::BaseController
-        before_action -> { authorize!("department", "read") }, only: [:index, :show]
-        before_action -> { authorize!("department", "create") }, only: [:create]
-        before_action -> { authorize!("department", "update") }, only: [:update, :assign_head]
-        before_action -> { authorize!("department", "delete") }, only: [:destroy]
-        before_action :set_department, only: [:show, :update, :destroy, :assign_head]
+        before_action -> { authorize!("department", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("department", "create") }, only: [ :create ]
+        before_action -> { authorize!("department", "update") }, only: [ :update, :assign_head ]
+        before_action -> { authorize!("department", "delete") }, only: [ :destroy ]
+        before_action :set_department, only: [ :show, :update, :destroy, :assign_head ]
 
         def index
           depts = Department.includes(:employees, :sub_departments)

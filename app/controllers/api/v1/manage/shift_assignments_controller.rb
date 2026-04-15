@@ -3,7 +3,7 @@ module Api
     module Manage
       class ShiftAssignmentsController < Api::BaseController
         before_action -> { authorize!("shift", "update") }
-        before_action :set_assignment, only: [:update, :destroy]
+        before_action :set_assignment, only: [ :update, :destroy ]
 
         def index
           assignments = ShiftAssignment.includes(:employee, :shift)

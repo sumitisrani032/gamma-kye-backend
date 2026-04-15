@@ -11,14 +11,14 @@ class TenantSetupService
     { key: "leave_type",       label: "Leave Types",          check: -> { LeaveType.exists? } },
     { key: "leave_policy",     label: "Leave Policies",       check: -> { LeavePolicy.exists? } },
     { key: "holiday_calendar", label: "Holiday Calendar",     check: -> { HolidayCalendar.exists? } },
-    { key: "leave_workflow",   label: "Leave Approval Flow",  check: -> { WorkflowDefinition.where(entity_type: "leave_request", is_active: true).exists? } },
+    { key: "leave_workflow",   label: "Leave Approval Flow",  check: -> { WorkflowDefinition.where(entity_type: "leave_request", is_active: true).exists? } }
   ].freeze
 
   # Optional steps — can be completed later, shown as recommendations.
   OPTIONAL_STEPS = [
     { key: "overtime_rule",    label: "Overtime Rules",       check: -> { OvertimeRule.exists? } },
     { key: "business_unit",    label: "Business Units",       check: -> { BusinessUnit.exists? } },
-    { key: "reg_workflow",     label: "Regularization Workflow", check: -> { WorkflowDefinition.where(entity_type: "attendance_regularization", is_active: true).exists? } },
+    { key: "reg_workflow",     label: "Regularization Workflow", check: -> { WorkflowDefinition.where(entity_type: "attendance_regularization", is_active: true).exists? } }
   ].freeze
 
   class << self
@@ -85,7 +85,7 @@ class TenantSetupService
       %r{\A/api/v1/manage/permissions},               # needed for role setup
       %r{\A/api/v1/manage/roles},
       %r{\A/api/v1/notifications},
-      %r{\A/up\z},                                    # health check
+      %r{\A/up\z}                                    # health check
     ].freeze
 
     def build_steps_snapshot

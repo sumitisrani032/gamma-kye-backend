@@ -147,7 +147,7 @@ class WorkflowService
         instance.update!(status: "rejected", completed_at: Time.current)
         trigger_entity_callback(instance)
       when "send_back"
-        prev_order = [instance.current_step_order - 1, 1].max
+        prev_order = [ instance.current_step_order - 1, 1 ].max
         instance.update!(current_step_order: prev_order)
         create_next_step_instance(instance, prev_order)
       when "skip"

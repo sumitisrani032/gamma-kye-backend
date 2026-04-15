@@ -1,0 +1,74 @@
+============================================================
+  PHASE 0 — LOCAL TESTING SEED DATA
+  All users password: password123
+============================================================
+
+--- Seeding permissions ---
+  ✓ 51 permissions
+
+--- Seeding tenant ---
+  ✓ Tenant 'Acme Corporation' (acme)
+  ✓ 6 system roles
+
+--- Seeding users ---
+  ✓ Rahul Sharma (admin@acme.com) → Tenant Admin
+  ✓ Priya Mehta (hr.director@acme.com) → HR Director
+  ✓ Anita Gupta (hr.manager@acme.com) → HR Manager
+  ✓ Vikram Singh (manager@acme.com) → Department Manager
+  ✓ Neha Patel (employee1@acme.com) → Employee
+  ✓ Arjun Kumar (employee2@acme.com) → Employee
+  ✓ Vikram Singh also assigned Employee role
+
+--- Seeding custom role ---
+  ✓ Custom role 'Report Viewer' with 2 permissions
+
+--- Seeding workflow definitions ---
+  ✓ 'Leave Approval' — 2 steps
+  ✓ 'Expense Approval' — 1 steps
+  ✓ 'Asset Request Approval' — inactive (for testing)
+
+--- Seeding workflow instances ---
+  ✓ Leave request by Neha Patel → pending with Vikram Singh
+  ✓ Leave request by Arjun Kumar → step 1 approved, step 2 pending with Anita Gupta
+  ✓ Expense claim by Vikram Singh → fully approved
+  ✓ Expense claim by Neha Patel → rejected
+  ✓ 4 workflow instances total
+
+--- Seeding notifications ---
+  ✓ 7 notifications created
+
+--- Seeding attachments ---
+  ✓ 4 attachments created
+
+--- Seeding audit logs ---
+  ✓ 8 audit logs created
+
+============================================================
+  SEED COMPLETE
+============================================================
+
+  Tenant:    acme.lvh.me (or use X-Tenant-Subdomain: acme)
+  Password:  password123 (all users)
+
+  Login accounts:
+  ┌─────────────────────────┬─────────────────────┐
+  │ Email                   │ Role                │
+  ├─────────────────────────┼─────────────────────┤
+  │ admin@acme.com          │ Tenant Admin        │
+  │ hr.director@acme.com    │ HR Director         │
+  │ hr.manager@acme.com     │ HR Manager          │
+  │ manager@acme.com        │ Department Manager  │
+  │ employee1@acme.com      │ Employee            │
+  │ employee2@acme.com      │ Employee            │
+  └─────────────────────────┴─────────────────────┘
+
+  Test scenarios:
+  • Login as manager@acme.com     → 1 pending approval (leave)
+  • Login as hr.manager@acme.com  → 1 pending approval (leave step 2)
+  • Login as employee1@acme.com   → 1 pending request + 1 rejected
+  • Login as employee2@acme.com   → 1 in-progress request (step 2)
+  • Login as admin@acme.com       → sees everything + audit logs
+  • Login as hr.director@acme.com → audit logs + 1 approved expense
+
+============================================================
+[rerun: b2]

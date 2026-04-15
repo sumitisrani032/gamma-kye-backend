@@ -44,7 +44,7 @@ class AttendanceService
         end
 
         overtime_mins = ((record.effective_hours - shift.full_day_hours.to_f) * 60).round
-        record.overtime_minutes = [overtime_mins, 0].max
+        record.overtime_minutes = [ overtime_mins, 0 ].max
       end
 
       record.save!

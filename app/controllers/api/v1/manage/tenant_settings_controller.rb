@@ -2,8 +2,8 @@ module Api
   module V1
     module Manage
       class TenantSettingsController < Api::BaseController
-        before_action -> { authorize!("tenant_settings", "read") }, only: [:show]
-        before_action -> { authorize!("tenant_settings", "update") }, only: [:update]
+        before_action -> { authorize!("tenant_settings", "read") }, only: [ :show ]
+        before_action -> { authorize!("tenant_settings", "update") }, only: [ :update ]
 
         ALLOWED_SETTINGS = %w[
           timezone locale currency date_format time_format

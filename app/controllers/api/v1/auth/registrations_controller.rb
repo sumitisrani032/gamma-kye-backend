@@ -2,8 +2,8 @@ module Api
   module V1
     module Auth
       class RegistrationsController < Api::BaseController
-        skip_before_action :require_tenant!, only: [:create_tenant]
-        skip_before_action :authenticate_user!, only: [:create_tenant]
+        skip_before_action :require_tenant!, only: [ :create_tenant ]
+        skip_before_action :authenticate_user!, only: [ :create_tenant ]
 
         # Only tenant registration is public.
         # Employee/user creation is done by HR via POST /manage/employees.

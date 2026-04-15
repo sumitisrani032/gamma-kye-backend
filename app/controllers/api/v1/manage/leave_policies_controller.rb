@@ -2,11 +2,11 @@ module Api
   module V1
     module Manage
       class LeavePoliciesController < Api::BaseController
-        before_action -> { authorize!("leave_policy", "read") }, only: [:index, :show]
-        before_action -> { authorize!("leave_policy", "create") }, only: [:create]
-        before_action -> { authorize!("leave_policy", "update") }, only: [:update]
-        before_action -> { authorize!("leave_policy", "delete") }, only: [:destroy]
-        before_action :set_policy, only: [:show, :update, :destroy]
+        before_action -> { authorize!("leave_policy", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("leave_policy", "create") }, only: [ :create ]
+        before_action -> { authorize!("leave_policy", "update") }, only: [ :update ]
+        before_action -> { authorize!("leave_policy", "delete") }, only: [ :destroy ]
+        before_action :set_policy, only: [ :show, :update, :destroy ]
 
         def index
           policies = LeavePolicy.includes(:leave_type)

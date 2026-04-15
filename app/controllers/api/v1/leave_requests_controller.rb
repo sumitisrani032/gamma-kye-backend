@@ -14,7 +14,7 @@ module Api
           dept_emp_ids = Employee.in_department(my_employee&.department_id).pluck(:id)
           requests = requests.where(employee_id: dept_emp_ids)
         when "team"
-          team_ids = Employee.reporting_to(my_employee&.id).pluck(:id) + [my_employee&.id].compact
+          team_ids = Employee.reporting_to(my_employee&.id).pluck(:id) + [ my_employee&.id ].compact
           requests = requests.where(employee_id: team_ids)
         when "self"
           requests = requests.for_employee(my_employee&.id)

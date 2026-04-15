@@ -2,11 +2,11 @@ module Api
   module V1
     module Manage
       class DesignationsController < Api::BaseController
-        before_action -> { authorize!("designation", "read") }, only: [:index, :show]
-        before_action -> { authorize!("designation", "create") }, only: [:create]
-        before_action -> { authorize!("designation", "update") }, only: [:update]
-        before_action -> { authorize!("designation", "delete") }, only: [:destroy]
-        before_action :set_designation, only: [:show, :update, :destroy]
+        before_action -> { authorize!("designation", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("designation", "create") }, only: [ :create ]
+        before_action -> { authorize!("designation", "update") }, only: [ :update ]
+        before_action -> { authorize!("designation", "delete") }, only: [ :destroy ]
+        before_action :set_designation, only: [ :show, :update, :destroy ]
 
         def index
           render_success(designations: Designation.ordered.map { |d| DesignationSerializer.basic(d) })

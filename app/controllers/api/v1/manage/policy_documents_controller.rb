@@ -2,12 +2,12 @@ module Api
   module V1
     module Manage
       class PolicyDocumentsController < Api::BaseController
-        before_action -> { authorize!("policy_document", "read") }, only: [:index, :show, :acknowledgement_report]
-        before_action -> { authorize!("policy_document", "create") }, only: [:create]
-        before_action -> { authorize!("policy_document", "update") }, only: [:update, :new_version]
-        before_action -> { authorize!("policy_document", "publish") }, only: [:publish, :archive, :remind]
-        before_action -> { authorize!("policy_document", "delete") }, only: [:destroy]
-        before_action :set_policy, only: [:show, :update, :destroy, :publish, :archive, :new_version, :acknowledgement_report, :remind]
+        before_action -> { authorize!("policy_document", "read") }, only: [ :index, :show, :acknowledgement_report ]
+        before_action -> { authorize!("policy_document", "create") }, only: [ :create ]
+        before_action -> { authorize!("policy_document", "update") }, only: [ :update, :new_version ]
+        before_action -> { authorize!("policy_document", "publish") }, only: [ :publish, :archive, :remind ]
+        before_action -> { authorize!("policy_document", "delete") }, only: [ :destroy ]
+        before_action :set_policy, only: [ :show, :update, :destroy, :publish, :archive, :new_version, :acknowledgement_report, :remind ]
 
         def index
           policies = PolicyDocument.includes(:attachment).order(created_at: :desc)
