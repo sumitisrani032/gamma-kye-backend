@@ -163,7 +163,8 @@ class EmployeeOnboardingService
     end
 
     def generate_employee_number
-      prefix = Current.tenant.settings["employee_number_prefix"] || "EMP"
+      prefix = extract_prefix
+      digit_count = extract_digit_count
 
       # Find max number across ALL employee numbers (any prefix)
       all_numbers = Employee.unscoped.where(tenant_id: Current.tenant.id)
@@ -174,7 +175,25 @@ class EmployeeOnboardingService
         match ? match[1].to_i : nil
       }.max || 0
 
-      format("#{prefix}-%06d", max_num + 1)
+      "#{prefix}-#{(max_num + 1).to_s.rjust(digit_count, '0')}"
+    end
+
+    def extract_prefix
+      fmt = Current.tenant.settings["employee_number_format"]
+      return Current.tenant.settings["employee_number_prefix"] || "EMP" unless fmt.present?
+
+      # Parse "NV-XXXXX" → "NV", "EMP-XXXXXX" → "EMP", "NOVA-XXX" → "NOVA"
+      match = fmt.match(/\A([A-Za-z]+)-/i)
+      match ? match[1].upcase : "EMP"
+    end
+
+    def extract_digit_count
+      fmt = Current.tenant.settings["employee_number_format"]
+      return 6 unless fmt.present?
+
+      # Count X's in "NV-XXXXX" → 5, "EMP-XXXXXX" → 6
+      x_count = fmt.scan(/X/i).length
+      x_count > 0 ? x_count : 6
     end
   end
 end
