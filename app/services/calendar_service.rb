@@ -33,16 +33,24 @@ class CalendarService
       holidays = load_holidays(employee, start_date, end_date)
       attendance = load_attendance(employee, start_date, end_date)
       leave_dates = load_leave_dates(employee, start_date, end_date)
+      wfh_dates = load_wfh_dates(employee, start_date, end_date)
       shift = employee.current_shift
 
       (start_date..end_date).map do |date|
-        build_day(date, shift, holidays[date], attendance[date], leave_dates[date])
+        build_day(date, shift, holidays[date], attendance[date], leave_dates[date], wfh_dates[date])
       end
     end
 
-    def build_day(date, shift, holiday, attendance, leave)
+    def build_day(date, shift, holiday, attendance, leave, wfh = nil)
       day = { date: date.iso8601, day_name: date.strftime("%A").downcase, day_of_week: date.wday }
       is_weekly_off = shift&.weekly_off?(date) || date.sunday?
+
+      # Determine work_mode for the day
+      day[:work_mode] = if attendance&.work_mode == "wfh" || wfh&.dig(:status) == "approved"
+                          "wfh"
+      else
+                          "office"
+      end
 
       if holiday
         day.merge!(type: "holiday", label: holiday.name, holiday_type: holiday.holiday_type, is_half_day: holiday.is_half_day)
@@ -53,6 +61,8 @@ class CalendarService
         day.merge!(type: "weekly_off", label: "Weekly Off")
       elsif date > Date.current
         day.merge!(type: "future", label: nil)
+        # Show pending WFH for future dates
+        day[:wfh_status] = wfh[:status] if wfh
       elsif attendance
         day.merge!(type: attendance.status, clock_in: attendance.clock_in, clock_out: attendance.clock_out,
                    total_hours: attendance.total_hours, is_late: attendance.is_late, late_minutes: attendance.late_minutes)
@@ -60,16 +70,21 @@ class CalendarService
         day.merge!(type: "absent", label: "No Record")
       end
 
-      day[:actions] = resolve_actions(date, day[:type], attendance, leave, holiday)
+      day[:actions] = resolve_actions(date, day[:type], attendance, leave, holiday, wfh)
       day
     end
 
-    def resolve_actions(date, type, attendance, leave, holiday)
+    def resolve_actions(date, type, attendance, leave, holiday, wfh = nil)
       actions = []
       return actions if date > Date.current + 90
 
       actions << "apply_leave" if date >= Date.current && !holiday && type != "weekly_off" && !leave
       actions << "regularize" if date <= Date.current && (type == "absent" || attendance&.is_late) && !holiday && type != "weekly_off"
+
+      # WFH action — available for future working days without existing WFH request
+      if date >= Date.current && !holiday && type != "weekly_off" && !leave && !wfh
+        actions << "request_wfh"
+      end
 
       if date == Date.current
         if !attendance&.clock_in
@@ -92,7 +107,8 @@ class CalendarService
         holidays: days.count { |d| d[:type] == "holiday" },
         weekly_offs: days.count { |d| d[:type] == "weekly_off" },
         half_days: days.count { |d| d[:type] == "half_day" },
-        late: days.count { |d| d[:is_late] == true }
+        late: days.count { |d| d[:is_late] == true },
+        wfh_days: days.count { |d| d[:work_mode] == "wfh" }
       }
     end
 
@@ -103,6 +119,13 @@ class CalendarService
 
     def load_attendance(employee, start_date, end_date)
       employee.attendance_records.where(date: start_date..end_date).index_by(&:date)
+    end
+
+    def load_wfh_dates(employee, start_date, end_date)
+      employee.wfh_requests.where(date: start_date..end_date, status: %w[pending approved])
+              .each_with_object({}) do |req, hash|
+                hash[req.date] = { status: req.status, id: req.id }
+              end
     end
 
     def load_leave_dates(employee, start_date, end_date)
