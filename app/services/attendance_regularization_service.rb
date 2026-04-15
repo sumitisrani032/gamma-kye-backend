@@ -22,12 +22,16 @@ class AttendanceRegularizationService
 
         definition = WorkflowDefinition.active.for_entity(ENTITY_TYPE).first
         if definition
-          instance = WorkflowService.start(
-            definition: definition,
-            entity_type: ENTITY_TYPE,
-            entity_id: regularization.id,
+          instance = begin
+            WorkflowService.start(
+              definition: definition,
+              entity_type: ENTITY_TYPE,
+              entity_id: regularization.id,
             initiated_by: employee.user
-          )
+            )
+          rescue WorkflowService::ApproverNotFound => e
+            raise RegularizationError, "Cannot submit regularization: #{e.message}. Please contact HR."
+          end
           regularization.update!(workflow_instance: instance)
         end
       end

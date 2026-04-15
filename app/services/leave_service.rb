@@ -160,12 +160,16 @@ class LeaveService
       definition = WorkflowDefinition.active.for_entity(ENTITY_TYPE).first
       return unless definition
 
-      instance = WorkflowService.start(
-        definition: definition,
-        entity_type: ENTITY_TYPE,
-        entity_id: leave_request.id,
-        initiated_by: employee.user
-      )
+      instance = begin
+        WorkflowService.start(
+          definition: definition,
+          entity_type: ENTITY_TYPE,
+          entity_id: leave_request.id,
+          initiated_by: employee.user
+        )
+      rescue WorkflowService::ApproverNotFound => e
+        raise LeaveError, "Cannot submit leave: #{e.message}. Please contact HR to assign your reporting manager."
+      end
 
       leave_request.update!(workflow_instance: instance)
     end
