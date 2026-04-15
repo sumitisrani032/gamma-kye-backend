@@ -7,6 +7,7 @@ class AttendanceRecord < ApplicationRecord
   belongs_to :employee
   belongs_to :shift, optional: true
 
+  has_many :sessions, class_name: "AttendanceSession", dependent: :destroy
   has_many :attendance_regularizations, dependent: :destroy
 
   validates :date, presence: true, uniqueness: { scope: [ :tenant_id, :employee_id ] }

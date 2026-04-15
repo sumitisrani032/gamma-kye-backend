@@ -5,7 +5,18 @@ class AttendanceRecordSerializer
       total_hours: record.total_hours, effective_hours: record.effective_hours,
       source: record.source, is_late: record.is_late, late_minutes: record.late_minutes,
       is_early_departure: record.is_early_departure, overtime_minutes: record.overtime_minutes,
-      is_regularized: record.is_regularized, remarks: record.remarks }
+      is_regularized: record.is_regularized, remarks: record.remarks,
+      sessions_count: record.sessions.size }
+  end
+
+  def self.detailed(record)
+    basic(record).merge(
+      sessions: record.sessions.ordered.map { |s|
+        { id: s.id, session_number: s.session_number,
+          clock_in: s.clock_in, clock_out: s.clock_out,
+          hours: s.hours, source: s.source, open: s.open? }
+      }
+    )
   end
 
   def self.with_employee(record)

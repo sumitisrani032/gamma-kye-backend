@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_15_100004) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_15_110001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -77,6 +77,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_15_100004) do
     t.index ["employee_id"], name: "index_attendance_regularizations_on_employee_id"
     t.index ["status"], name: "index_attendance_regularizations_on_status"
     t.index ["tenant_id"], name: "index_attendance_regularizations_on_tenant_id"
+  end
+
+  create_table "attendance_sessions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "attendance_record_id", null: false
+    t.datetime "clock_in", null: false
+    t.datetime "clock_out"
+    t.datetime "created_at", null: false
+    t.uuid "employee_id", null: false
+    t.decimal "hours", precision: 5, scale: 2
+    t.integer "session_number", default: 1, null: false
+    t.string "source", limit: 20, default: "web"
+    t.uuid "tenant_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["attendance_record_id", "session_number"], name: "idx_att_sessions_record_number", unique: true
+    t.index ["attendance_record_id"], name: "index_attendance_sessions_on_attendance_record_id"
+    t.index ["employee_id"], name: "index_attendance_sessions_on_employee_id"
+    t.index ["tenant_id"], name: "index_attendance_sessions_on_tenant_id"
   end
 
   create_table "attendance_summaries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -846,6 +863,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_15_100004) do
   add_foreign_key "attendance_regularizations", "tenants"
   add_foreign_key "attendance_regularizations", "users", column: "approved_by_id"
   add_foreign_key "attendance_regularizations", "workflow_instances"
+  add_foreign_key "attendance_sessions", "attendance_records"
+  add_foreign_key "attendance_sessions", "employees"
+  add_foreign_key "attendance_sessions", "tenants"
   add_foreign_key "attendance_summaries", "employees"
   add_foreign_key "attendance_summaries", "tenants"
   add_foreign_key "audit_logs", "tenants"

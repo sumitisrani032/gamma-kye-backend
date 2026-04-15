@@ -16,8 +16,12 @@ module Api
         employee = current_user.employee
         return render_error("Employee profile not found", status: :not_found) unless employee
 
-        record = employee.attendance_records.for_date(Date.current).first
-        render_success(attendance: record ? AttendanceRecordSerializer.basic(record) : nil)
+        record = employee.attendance_records.for_date(Date.current).includes(:sessions).first
+
+        render_success(
+          state: AttendanceService.current_state(employee: employee),
+          attendance: record ? AttendanceRecordSerializer.detailed(record) : nil
+        )
       end
 
       def clock_in
