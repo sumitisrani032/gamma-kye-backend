@@ -6,6 +6,7 @@ class Employee < ApplicationRecord
   EMPLOYMENT_STATUSES = %w[active on_notice relieved absconding terminated retired].freeze
   GENDERS = %w[male female other undisclosed].freeze
   ONBOARDING_STATUSES = %w[invited password_set profile_incomplete active].freeze
+  WORK_MODES = %w[office wfh hybrid].freeze
 
   belongs_to :user
   belongs_to :company
@@ -30,6 +31,7 @@ class Employee < ApplicationRecord
   has_many :attendance_summaries, dependent: :destroy
   has_many :overtime_records, dependent: :destroy
   has_many :comp_off_credits, dependent: :destroy
+  has_many :wfh_requests, dependent: :destroy
 
   validates :employee_number, presence: true, uniqueness: { scope: :tenant_id }
   validates :first_name, presence: true, length: { maximum: 100 }
@@ -40,6 +42,7 @@ class Employee < ApplicationRecord
   validates :employment_status, presence: true, inclusion: { in: EMPLOYMENT_STATUSES }
   validates :gender, inclusion: { in: GENDERS }, allow_nil: true
   validates :onboarding_status, inclusion: { in: ONBOARDING_STATUSES }, allow_nil: true
+  validates :work_mode, inclusion: { in: WORK_MODES }, allow_nil: true
   validate :reporting_manager_not_circular, if: :reporting_manager_id_changed?
   validate :reporting_manager_not_self, if: :reporting_manager_id_changed?
 
@@ -57,6 +60,14 @@ class Employee < ApplicationRecord
 
   def onboarding_complete?
     onboarding_status == "active"
+  end
+
+  def permanent_wfh?
+    work_mode == "wfh"
+  end
+
+  def wfh_eligible?
+    work_mode.in?(%w[wfh hybrid])
   end
 
   def current_shift
