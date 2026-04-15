@@ -5,7 +5,7 @@ module Api
         scope = authorization_scope("leave_request", "read")
         my_employee = current_user.employee
 
-        requests = LeaveRequest.includes(:employee, :leave_type).order(created_at: :desc)
+        requests = LeaveRequest.includes(employee: [ :designation, :department ], leave_type: []).order(created_at: :desc)
 
         case scope
         when "global"

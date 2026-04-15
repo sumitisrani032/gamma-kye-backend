@@ -9,7 +9,7 @@ module Api
         before_action :set_role, only: [ :show, :update, :destroy, :assign_permissions ]
 
         def index
-          roles = Role.includes(:role_permissions, :user_roles)
+          roles = Role.all
 
           render_success(
             roles: roles.map { |r| RoleSerializer.basic(r) }

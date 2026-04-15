@@ -9,7 +9,7 @@ module Api
         before_action :set_department, only: [ :show, :update, :destroy, :assign_head ]
 
         def index
-          depts = Department.includes(:employees, :sub_departments)
+          depts = Department.all
           depts = depts.where(company_id: params[:company_id]) if params[:company_id].present?
           depts = depts.root_departments if params[:root] == "true"
 

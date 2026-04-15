@@ -12,7 +12,7 @@ module Api
 
         def index
           scope = authorization_scope("employee", "read")
-          employees = Employee.includes(:designation, :department, :location)
+          employees = Employee.includes(:designation, :department)
           employees = employees.active if params[:active] == "true"
 
           case scope

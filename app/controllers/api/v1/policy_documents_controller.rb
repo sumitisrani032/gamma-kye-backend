@@ -5,7 +5,7 @@ module Api
 
       def index
         employee = current_user.employee
-        policies = PolicyDocument.active.includes(:attachment, :acknowledgements)
+        policies = PolicyDocument.active.includes(attachment: [ :uploaded_by ])
 
         # Filter to applicable policies
         if employee

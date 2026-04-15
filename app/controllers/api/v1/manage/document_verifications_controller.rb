@@ -7,7 +7,7 @@ module Api
         before_action :set_document, only: [ :show, :verify, :reject ]
 
         def index
-          docs = EmployeeDocument.includes(:employee, :attachment, :document_requirement).order(created_at: :desc)
+          docs = EmployeeDocument.includes(employee: [ :designation, :department ], attachment: [ :uploaded_by ], document_requirement: [], verified_by: []).order(created_at: :desc)
 
           scope = authorization_scope("employee_document", "read")
           case scope

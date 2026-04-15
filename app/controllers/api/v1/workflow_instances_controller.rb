@@ -4,7 +4,7 @@ module Api
       before_action :set_instance, only: [ :show, :approve, :reject, :cancel ]
 
       def index
-        instances = WorkflowInstance.includes(:workflow_definition, :initiated_by)
+        instances = WorkflowInstance.includes(:initiated_by)
                                     .order(created_at: :desc)
 
         instances = instances.where(status: params[:status]) if params[:status].present?
