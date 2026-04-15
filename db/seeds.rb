@@ -17,7 +17,11 @@ tenant.assign_attributes(
   domain: "novatech.hrms.com",
   status: "trial",
   plan: "enterprise",
-  settings: { timezone: "Asia/Kolkata", locale: "en", currency: "INR", date_format: "DD/MM/YYYY", financial_year_start: "April" }
+  settings: {
+    timezone: "Asia/Kolkata", locale: "en", currency: "INR", date_format: "DD/MM/YYYY", financial_year_start: "April",
+    employee_number_format: "NT-XXXXX",
+    wfh_enabled: true
+  }
 )
 tenant.save!
 Current.tenant = tenant
@@ -355,7 +359,42 @@ if expense_wf.workflow_steps.empty?
   expense_wf.workflow_steps.create!(step_order: 1, approver_type: "reporting_manager", action_on_reject: "terminate")
   expense_wf.workflow_steps.create!(step_order: 2, approver_type: "role:HR Director", action_on_reject: "send_back")
 end
+
+wfh_wf = WorkflowDefinition.find_or_create_by!(tenant: tenant, entity_type: "wfh_request") do |wf|
+  wf.name = "WFH Request Approval"; wf.is_active = true
+end
+if wfh_wf.workflow_steps.empty?
+  wfh_wf.workflow_steps.create!(step_order: 1, approver_type: "reporting_manager", action_on_reject: "terminate")
+end
+
 puts "  ✓ #{WorkflowDefinition.where(tenant: tenant).count} workflows"
+
+# ─── 12b. WFH Policies (department-level) ────────────────
+puts "\n--- Seeding WFH policies ---"
+WfhPolicy.where(tenant: tenant).destroy_all
+
+# Default policy for ALL employees
+WfhPolicy.create!(tenant: tenant, name: "Default WFH Policy", description: "Organization-wide default",
+  requires_approval: true, max_wfh_per_month: 4, min_days_advance: 0,
+  allowed_on_probation: false, allowed_days: [],
+  applicable_to: "all", applicable_ids: [], priority: 0,
+  effective_from: Date.new(2025, 1, 1))
+
+# Engineering gets more WFH (dept-specific, higher priority)
+WfhPolicy.create!(tenant: tenant, name: "Engineering WFH Policy", description: "Flexible WFH for engineering teams",
+  requires_approval: true, max_wfh_per_month: 10, min_days_advance: 0,
+  allowed_on_probation: false, allowed_days: [],
+  applicable_to: "department", applicable_ids: [ depts["ENG-BE"].id, depts["ENG-FE"].id, depts["DEVOPS"].id ],
+  priority: 10, effective_from: Date.new(2025, 1, 1))
+
+# Finance — restricted (Mon/Fri only, 2/month)
+WfhPolicy.create!(tenant: tenant, name: "Finance WFH Policy", description: "Restricted WFH for finance",
+  requires_approval: true, max_wfh_per_month: 2, min_days_advance: 1,
+  allowed_on_probation: false, allowed_days: %w[monday friday],
+  applicable_to: "department", applicable_ids: [ depts["FIN"].id ],
+  priority: 10, effective_from: Date.new(2025, 1, 1))
+
+puts "  ✓ #{WfhPolicy.where(tenant: tenant).count} WFH policies (default + dept-level)"
 
 # ─── 13. Attendance Records with Sessions (last 7 working days) ──
 puts "\n--- Seeding attendance ---"
@@ -404,6 +443,7 @@ puts "  ✓ #{AttendanceRecord.where(tenant: tenant).count} records, #{Attendanc
 
 # ─── 14. Leave Requests ────────────────────────────────────
 puts "\n--- Seeding leave requests ---"
+WfhRequest.where(tenant: tenant).destroy_all
 LeaveRequest.where(tenant: tenant).destroy_all
 WorkflowStepInstance.joins(:workflow_instance).where(workflow_instances: { tenant_id: tenant.id }).destroy_all
 WorkflowInstance.where(tenant: tenant).destroy_all
@@ -468,6 +508,45 @@ WorkflowStepInstance.create!(workflow_instance: wi4,
 lr4.update!(workflow_instance: wi4)
 puts "  ✓ Priya: 1d CL rejected by Deepak"
 
+# ─── 14b. Employee Work Modes & WFH Requests ──────────────
+puts "\n--- Seeding WFH data ---"
+WfhRequest.where(tenant: tenant).destroy_all
+
+# Set some employees as hybrid (they can request WFH)
+[arjun, karan, created["divya.fe@novatech.com"][:employee], created["sanjay.devops@novatech.com"][:employee]].each do |emp|
+  emp.update!(work_mode: "hybrid")
+end
+# Set Sanjay (DevOps) as permanent WFH
+created["sanjay.devops@novatech.com"][:employee].update!(work_mode: "wfh")
+puts "  ✓ Work modes: #{Employee.where(tenant: tenant, work_mode: 'hybrid').count} hybrid, #{Employee.where(tenant: tenant, work_mode: 'wfh').count} permanent WFH"
+
+eng_wfh_policy = WfhPolicy.find_by!(tenant: tenant, name: "Engineering WFH Policy")
+
+# WFH request 1: Arjun — approved WFH for tomorrow
+wfh1 = WfhRequest.create!(tenant: tenant, employee: arjun, wfh_policy: eng_wfh_policy,
+  date: Date.current + 1, reason: "Internet installation at home", status: "approved", approved_at: 1.hour.ago)
+puts "  ✓ Arjun: WFH approved for #{Date.current + 1}"
+
+# WFH request 2: Karan — pending WFH (awaiting manager Anita's approval)
+wfh2 = WfhRequest.create!(tenant: tenant, employee: karan, wfh_policy: eng_wfh_policy,
+  date: Date.current + 3, reason: "Plumber visit scheduled", status: "pending")
+wfh_wi = WorkflowInstance.create!(workflow_definition: wfh_wf, tenant: tenant,
+  entity_type: "wfh_request", entity_id: wfh2.id, initiated_by: karan.user,
+  current_step_order: 1, status: "in_progress")
+WorkflowStepInstance.create!(workflow_instance: wfh_wi,
+  workflow_step: wfh_wf.workflow_steps.find_by!(step_order: 1),
+  assigned_to: anita.user, status: "pending")
+wfh2.update!(workflow_instance: wfh_wi)
+puts "  ✓ Karan: WFH pending for #{Date.current + 3} → Anita (TL)"
+
+# Mark some past attendance as WFH for hybrid employees (random 2 days)
+[arjun, karan].each do |emp|
+  emp.attendance_records.where(tenant: tenant).order(date: :desc).limit(2).each do |rec|
+    rec.update!(work_mode: "wfh", work_mode_source: "request")
+  end
+end
+puts "  ✓ Past WFH attendance marked for hybrid employees"
+
 # ─── 15. Notifications ─────────────────────────────────────
 puts "\n--- Seeding notifications ---"
 Notification.where(tenant: tenant).destroy_all
@@ -481,6 +560,9 @@ Notification.where(tenant: tenant).destroy_all
   { user: karan.user, title: "Leave approved", body: "Your EL has been approved.", type: "workflow_complete" },
   { user: created["rajesh.ceo@novatech.com"][:user], title: "Welcome to NovaTech HRMS", body: "Your organization is set up and ready.", type: "system" },
   { user: created["meena.hr@novatech.com"][:user], title: "New employee joined", body: "Rahul Gupta (Intern) has been onboarded to Backend Engineering.", type: "info" },
+  { user: anita.user, title: "WFH request pending", body: "Karan Reddy requested WFH on #{(Date.current + 3).strftime('%d %b')}. Reason: Plumber visit scheduled.", type: "workflow_action", ref_type: "WorkflowInstance", ref_id: wfh_wi.id },
+  { user: karan.user, title: "WFH request submitted", body: "Your WFH request for #{(Date.current + 3).strftime('%d %b')} is pending approval.", type: "info" },
+  { user: arjun.user, title: "WFH approved", body: "Your WFH request for #{(Date.current + 1).strftime('%d %b')} has been approved.", type: "workflow_complete" },
 ].each do |n|
   Notification.create!(tenant: tenant, user: n[:user], title: n[:title], body: n[:body],
     notification_type: n[:type], reference_type: n[:ref_type], reference_id: n[:ref_id])
