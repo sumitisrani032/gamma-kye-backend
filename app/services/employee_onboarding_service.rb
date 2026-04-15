@@ -163,19 +163,18 @@ class EmployeeOnboardingService
     end
 
     def generate_employee_number
-      last = Employee.unscoped.where(tenant_id: Current.tenant.id)
-                     .order(employee_number: :desc)
-                     .limit(1)
-                     .pluck(:employee_number)
-                     .first
+      prefix = Current.tenant.settings["employee_number_prefix"] || "EMP"
 
-      if last && last.match?(/\AEMP-(\d+)\z/)
-        next_num = last.match(/\AEMP-(\d+)\z/)[1].to_i + 1
-      else
-        next_num = 1
-      end
+      # Find max number across ALL employee numbers (any prefix)
+      all_numbers = Employee.unscoped.where(tenant_id: Current.tenant.id)
+                            .pluck(:employee_number)
 
-      format("EMP-%06d", next_num)
+      max_num = all_numbers.filter_map { |n|
+        match = n&.match(/\A[A-Za-z]+-0*(\d+)\z/)
+        match ? match[1].to_i : nil
+      }.max || 0
+
+      format("#{prefix}-%06d", max_num + 1)
     end
   end
 end

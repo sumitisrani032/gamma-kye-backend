@@ -7,7 +7,7 @@ module Api
 
         ALLOWED_SETTINGS = %w[
           timezone locale currency date_format time_format
-          financial_year_start employee_number_format
+          financial_year_start employee_number_format employee_number_prefix
           attendance_auto_clockout leave_requires_reason
           max_leave_advance_days password_min_length
           employee_directory_visibility
