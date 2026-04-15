@@ -59,6 +59,13 @@ Rails.application.routes.draw do
         end
       end
 
+      # Calendar (unified view — holidays, leaves, attendance, weekly offs)
+      resource :calendar, only: [], controller: "calendar" do
+        get :monthly, on: :collection
+        get :holidays, on: :collection
+        get :upcoming, on: :collection
+      end
+
       resources :attendance, only: [:index], controller: "attendance" do
         collection do
           post :clock_in
