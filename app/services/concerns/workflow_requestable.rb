@@ -1,0 +1,119 @@
+# Shared workflow integration for request-based services.
+#
+# Any service that creates a request → sends it through the workflow engine
+# → handles approval/rejection can include this concern to eliminate boilerplate.
+#
+# Services MUST define:
+#   ENTITY_TYPE   — string matching WorkflowDefinition.entity_type (e.g., "leave_request")
+#   error_class   — the service's error class (e.g., LeaveService::LeaveError)
+#
+# Services MUST implement:
+#   after_approval(record)   — domain-specific side effects on approval
+#   after_rejection(record)  — domain-specific side effects on rejection
+#   record_class             — the ActiveRecord class (e.g., LeaveRequest)
+#   record_label(record)     — human-readable label for notifications (e.g., "3 days CL")
+#
+module WorkflowRequestable
+  extend ActiveSupport::Concern
+
+  class_methods do
+    # ── Start workflow or auto-approve ───────────────────────
+    def initiate_workflow(record, employee)
+      definition = WorkflowDefinition.active.for_entity(self::ENTITY_TYPE).first
+
+      unless definition
+        approve_directly(record)
+        return
+      end
+
+      instance = begin
+        WorkflowService.start(
+          definition: definition,
+          entity_type: self::ENTITY_TYPE,
+          entity_id: record.id,
+          initiated_by: employee.user
+        )
+      rescue WorkflowService::ApproverNotFound => e
+        raise error_class, "Cannot submit request: #{e.message}. Please contact HR."
+      end
+
+      record.update!(workflow_instance: instance)
+    end
+
+    # ── Cancel a pending request ─────────────────────────────
+    def cancel_request(record, reason: nil)
+      raise error_class, "Only pending requests can be cancelled" unless record.status == "pending"
+
+      ActiveRecord::Base.transaction do
+        record.update!(status: "cancelled", cancelled_at: Time.current, cancellation_reason: reason)
+        WorkflowService.cancel(instance: record.workflow_instance) if record.workflow_instance
+      end
+    end
+
+    # ── Workflow completion callback (called by WorkflowService) ──
+    def on_workflow_complete(workflow_instance)
+      record = record_class.find_by(workflow_instance_id: workflow_instance.id)
+      return unless record
+
+      case workflow_instance.status
+      when "approved" then handle_approval(record)
+      when "rejected" then handle_rejection(record)
+      end
+    end
+
+    private
+
+    # ── Shared approval flow ─────────────────────────────────
+    def handle_approval(record)
+      ActiveRecord::Base.transaction do
+        record.update!(status: "approved", approved_at: Time.current)
+        after_approval(record)
+
+        notify_employee(
+          record,
+          title: "#{request_type_label} approved",
+          body: "Your #{record_label(record)} has been approved."
+        )
+      end
+    end
+
+    # ── Shared rejection flow ────────────────────────────────
+    def handle_rejection(record)
+      record.update!(status: "rejected")
+      after_rejection(record)
+
+      notify_employee(
+        record,
+        title: "#{request_type_label} rejected",
+        body: "Your #{record_label(record)} was rejected."
+      )
+    end
+
+    # ── Auto-approve (no workflow defined) ───────────────────
+    def approve_directly(record)
+      record.update!(status: "approved", approved_at: Time.current)
+      after_approval(record)
+    end
+
+    # ── Notification helper ──────────────────────────────────
+    def notify_employee(record, title:, body:)
+      NotificationService.notify(
+        user: record.employee.user,
+        title: title,
+        body: body,
+        type: "workflow_complete",
+        reference_type: record.class.name,
+        reference_id: record.id
+      )
+    end
+
+    # ── Override points (defaults) ───────────────────────────
+    def request_type_label
+      self::ENTITY_TYPE.humanize.titleize
+    end
+
+    def after_rejection(_record)
+      # Override in service if needed
+    end
+  end
+end
