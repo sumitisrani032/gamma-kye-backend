@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_15_110001) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_15_120005) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -50,6 +50,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_15_110001) do
     t.uuid "tenant_id", null: false
     t.decimal "total_hours", precision: 5, scale: 2
     t.datetime "updated_at", null: false
+    t.string "work_mode", limit: 20, default: "office", null: false
+    t.string "work_mode_source", limit: 20, default: "auto", null: false
     t.index ["date"], name: "index_attendance_records_on_date"
     t.index ["employee_id"], name: "index_attendance_records_on_employee_id"
     t.index ["shift_id"], name: "index_attendance_records_on_shift_id"
@@ -397,6 +399,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_15_110001) do
     t.uuid "tenant_id", null: false
     t.datetime "updated_at", null: false
     t.uuid "user_id", null: false
+    t.string "work_mode", limit: 20, default: "office", null: false
     t.index ["business_unit_id"], name: "index_employees_on_business_unit_id"
     t.index ["company_id"], name: "index_employees_on_company_id"
     t.index ["date_of_joining"], name: "index_employees_on_date_of_joining"
@@ -411,6 +414,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_15_110001) do
     t.index ["tenant_id", "user_id"], name: "index_employees_on_tenant_id_and_user_id", unique: true
     t.index ["tenant_id"], name: "index_employees_on_tenant_id"
     t.index ["user_id"], name: "index_employees_on_user_id"
+    t.index ["work_mode"], name: "index_employees_on_work_mode"
   end
 
   create_table "grades", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -796,6 +800,50 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_15_110001) do
     t.index ["tenant_id"], name: "index_users_on_tenant_id"
   end
 
+  create_table "wfh_policies", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.jsonb "allowed_days", default: [], null: false
+    t.boolean "allowed_on_probation", default: false, null: false
+    t.jsonb "applicable_ids", default: [], null: false
+    t.string "applicable_to", limit: 20, default: "all", null: false
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.date "effective_from", null: false
+    t.date "effective_to"
+    t.boolean "is_active", default: true, null: false
+    t.integer "max_wfh_per_month", default: 0, null: false
+    t.integer "min_days_advance", default: 0, null: false
+    t.string "name", limit: 100, null: false
+    t.integer "priority", default: 0, null: false
+    t.boolean "requires_approval", default: true, null: false
+    t.uuid "tenant_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tenant_id", "is_active"], name: "index_wfh_policies_on_tenant_id_and_is_active"
+    t.index ["tenant_id", "name"], name: "index_wfh_policies_on_tenant_id_and_name", unique: true
+    t.index ["tenant_id"], name: "index_wfh_policies_on_tenant_id"
+  end
+
+  create_table "wfh_requests", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "approved_at"
+    t.text "cancellation_reason"
+    t.datetime "cancelled_at"
+    t.datetime "created_at", null: false
+    t.date "date", null: false
+    t.uuid "employee_id", null: false
+    t.text "reason"
+    t.string "status", limit: 20, default: "pending", null: false
+    t.uuid "tenant_id", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "wfh_policy_id"
+    t.uuid "workflow_instance_id"
+    t.index ["date"], name: "index_wfh_requests_on_date"
+    t.index ["employee_id"], name: "index_wfh_requests_on_employee_id"
+    t.index ["status"], name: "index_wfh_requests_on_status"
+    t.index ["tenant_id", "employee_id", "date"], name: "idx_wfh_requests_unique", unique: true
+    t.index ["tenant_id"], name: "index_wfh_requests_on_tenant_id"
+    t.index ["wfh_policy_id"], name: "index_wfh_requests_on_wfh_policy_id"
+    t.index ["workflow_instance_id"], name: "index_wfh_requests_on_workflow_instance_id"
+  end
+
   create_table "workflow_definitions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "entity_type", limit: 100, null: false
@@ -954,6 +1002,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_15_110001) do
   add_foreign_key "user_roles", "tenants"
   add_foreign_key "user_roles", "users"
   add_foreign_key "users", "tenants"
+  add_foreign_key "wfh_policies", "tenants"
+  add_foreign_key "wfh_requests", "employees"
+  add_foreign_key "wfh_requests", "tenants"
+  add_foreign_key "wfh_requests", "wfh_policies"
+  add_foreign_key "wfh_requests", "workflow_instances"
   add_foreign_key "workflow_definitions", "tenants"
   add_foreign_key "workflow_instances", "tenants"
   add_foreign_key "workflow_instances", "users", column: "initiated_by_id"
