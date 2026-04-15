@@ -11,7 +11,7 @@ class AttendanceService
 
   class << self
     # ── Clock In (starts a new session) ──────────────────────
-    def clock_in(employee:, timestamp: Time.current, source: "web")
+    def clock_in(employee:, timestamp: Time.current, source: "web", work_mode: nil)
       shift = employee.current_shift
       raise AttendanceError, "No shift assigned. Contact HR to assign a work shift." unless shift
 
@@ -22,6 +22,8 @@ class AttendanceService
         record.shift = shift
         record.source = source
         record.status = "present"
+        record.work_mode = resolve_work_mode(employee, timestamp.to_date, work_mode)
+        record.work_mode_source = @resolved_work_mode_source || "auto"
         record.save!
       end
 
@@ -102,6 +104,14 @@ class AttendanceService
       record.update!(status: "weekly_off", source: "system")
     end
 
+    def mark_wfh(employee:, date:, source: "auto")
+      record = find_or_create_record(employee, date)
+      record.work_mode = "wfh"
+      record.work_mode_source = source
+      record.save!
+      record
+    end
+
     # ── Monthly Summary ──────────────────────────────────────
     def generate_monthly_summary(employee:, year:, month:)
       records = AttendanceRecord.where(employee: employee).for_month(year, month)
@@ -150,6 +160,24 @@ class AttendanceService
     end
 
     private
+
+    def resolve_work_mode(employee, date, explicit_mode)
+      if explicit_mode.present?
+        @resolved_work_mode_source = "manual"
+        return explicit_mode
+      end
+      if employee.permanent_wfh?
+        @resolved_work_mode_source = "auto"
+        return "wfh"
+      end
+      if WfhRequest.approved.find_by(tenant: Current.tenant, employee: employee, date: date)
+        @resolved_work_mode_source = "request"
+        return "wfh"
+      end
+
+      @resolved_work_mode_source = "auto"
+      "office"
+    end
 
     def find_or_create_record(employee, date)
       AttendanceRecord.find_or_initialize_by(
