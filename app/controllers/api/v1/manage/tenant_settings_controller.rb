@@ -10,6 +10,7 @@ module Api
           financial_year_start employee_number_format
           attendance_auto_clockout leave_requires_reason
           max_leave_advance_days password_min_length
+          employee_directory_visibility
         ].freeze
 
         def show
