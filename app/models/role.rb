@@ -16,52 +16,10 @@ class Role < ApplicationRecord
   MIN_RANK = 0
   MAX_RANK = 100
 
-  # Semantic tiers — exposed to the frontend via /manage/roles/rank_guide
-  # so HR sees meaningful labels when picking a rank for a custom role.
-  # Order matters: most senior first.
-  RANK_TIERS = [
-    {
-      rank: 100,
-      label: "Organization Head",
-      examples: [ "Tenant Admin", "CEO", "Founder" ],
-      description: "Full authority. Never needs approval from anyone."
-    },
-    {
-      rank: 80,
-      label: "Director / C-Level",
-      examples: [ "HR Director", "CTO", "CFO", "VP Engineering" ],
-      description: "Senior leadership. Outranks managers. Only steps above 80 require approval."
-    },
-    {
-      rank: 60,
-      label: "Senior Manager",
-      examples: [ "HR Manager", "Head of Department", "Senior Manager" ],
-      description: "Manages other managers. Typical approver for leave/WFH at the final step."
-    },
-    {
-      rank: 40,
-      label: "Manager / Team Lead",
-      examples: [ "Department Manager", "Team Lead", "Engineering Manager" ],
-      description: "Manages a team directly. Typically first-line approver."
-    },
-    {
-      rank: 20,
-      label: "Individual Contributor",
-      examples: [ "Employee", "Engineer", "Analyst", "Designer" ],
-      description: "Standard employee. All approval steps apply."
-    },
-    {
-      rank: 0,
-      label: "No Seniority (Default)",
-      examples: [],
-      description: "Default for custom roles. Treated as lowest — every approval step applies. Pick a higher tier if this role should outrank anyone."
-    }
-  ].freeze
-
-  # Suggest the nearest tier for a given rank (used when displaying a role).
+  # Semantic tier labels for a given rank are defined in config/role_rank_tiers.yml
+  # and loaded via RoleRankTier. Edit that file (not this model) to adjust copy.
   def tier_label
-    tier = RANK_TIERS.find { |t| rank >= t[:rank] } || RANK_TIERS.last
-    tier[:label]
+    RoleRankTier.label_for(rank: rank)
   end
 
   has_many :role_permissions, dependent: :destroy

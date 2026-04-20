@@ -62,11 +62,12 @@ module Api
 
         # GET /manage/roles/rank_guide
         # Returns the semantic tiers so the UI can explain what each rank means.
+        # Tier definitions live in config/role_rank_tiers.yml.
         def rank_guide
           render_success(
             min_rank: Role::MIN_RANK,
             max_rank: Role::MAX_RANK,
-            tiers: Role::RANK_TIERS
+            tiers: RoleRankTier.all
           )
         end
 
