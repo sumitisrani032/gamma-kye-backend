@@ -49,6 +49,9 @@ class WorkflowService
           acted_at: Time.current
         )
 
+        audit_workflow_action(step_instance.workflow_instance, "approve_step",
+                              user: user, step: step_instance, comments: comments)
+
         advance_workflow(step_instance.workflow_instance)
       end
 
@@ -66,6 +69,9 @@ class WorkflowService
           acted_at: Time.current
         )
 
+        audit_workflow_action(step_instance.workflow_instance, "reject_step",
+                              user: user, step: step_instance, comments: comments)
+
         handle_rejection(step_instance)
       end
 
@@ -79,7 +85,24 @@ class WorkflowService
       ActiveRecord::Base.transaction do
         instance.workflow_step_instances.pending.update_all(status: "skipped")
         instance.update!(status: "cancelled", completed_at: Time.current)
+
+        audit_workflow_action(instance, "cancel_workflow", user: Current.user)
       end
+    end
+
+    def audit_workflow_action(instance, action, user:, step: nil, comments: nil)
+      AuditLogService.log(
+        action: action,
+        resource_type: "WorkflowInstance",
+        resource_id: instance.id,
+        user: user,
+        changes_data: {
+          entity_type: instance.entity_type,
+          entity_id: instance.entity_id,
+          step_order: step&.workflow_step&.step_order,
+          comments: comments
+        }.compact
+      )
     end
 
     # Resolve who should approve a given step
