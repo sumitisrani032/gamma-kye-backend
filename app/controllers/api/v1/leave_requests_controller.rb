@@ -54,7 +54,10 @@ module Api
       end
 
       def cancel
-        request = LeaveRequest.find(params[:id])
+        employee = current_user.employee
+        return render_error("Employee profile not found", status: :not_found) unless employee
+
+        request = employee.leave_requests.find(params[:id])
         LeaveService.cancel(leave_request: request, reason: params[:reason])
         render_success(message: "Leave request cancelled", leave_request: LeaveRequestSerializer.basic(request.reload))
       rescue LeaveService::LeaveError => e

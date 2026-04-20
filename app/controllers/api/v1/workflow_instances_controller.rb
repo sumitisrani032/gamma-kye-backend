@@ -69,6 +69,10 @@ module Api
       end
 
       def cancel
+        unless @instance.initiated_by_id == current_user.id
+          return render_error("You can only cancel workflows you initiated", status: :forbidden)
+        end
+
         WorkflowService.cancel(instance: @instance)
 
         render_success(

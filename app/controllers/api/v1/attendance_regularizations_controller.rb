@@ -46,7 +46,10 @@ module Api
       end
 
       def cancel
-        regularization = AttendanceRegularization.find(params[:id])
+        employee = current_user.employee
+        return render_error("Employee profile not found", status: :not_found) unless employee
+
+        regularization = employee.attendance_regularizations.find(params[:id])
 
         unless regularization.status == "pending"
           return render_error("Only pending regularizations can be cancelled", status: :unprocessable_entity)
