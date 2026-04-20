@@ -20,6 +20,7 @@ class AttendanceRegularizationService
     def request(employee:, attendance_record:, clock_in:, clock_out:, reason:)
       validate_record_is_regularizable!(attendance_record)
       validate_times!(clock_in, clock_out)
+      validate_no_cross_request_conflicts!(employee, attendance_record.date)
 
       regularization = nil
 
@@ -82,6 +83,16 @@ class AttendanceRegularizationService
       raise RegularizationError, "Clock-in time is required" if clock_in.blank?
       raise RegularizationError, "Clock-out time is required" if clock_out.blank?
       raise RegularizationError, "Clock-out must be after clock-in" if clock_out <= clock_in
+    end
+
+    # Delegates to RequestConflictService so leave/WFH/regularization share
+    # one matrix of blocking rules — no drift between services.
+    def validate_no_cross_request_conflicts!(employee, date)
+      RequestConflictService.ensure_available!(
+        employee: employee, date: date, for_operation: :regularization
+      )
+    rescue RequestConflictService::ConflictError => e
+      raise RegularizationError, e.message
     end
   end
 end

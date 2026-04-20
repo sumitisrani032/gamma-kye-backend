@@ -213,6 +213,9 @@ class VerifyRunner
 
   def cleanup_leftovers
     LeaveRequest.where(tenant: @tenant).where("reason LIKE ?", "verify-%").each(&method(:destroy_lr))
+    # Drop on_leave attendance rows stamped by previous runs' leaves — otherwise
+    # they ghost-block new leave applications on the same dates.
+    AttendanceRecord.where(tenant: @tenant, status: "on_leave").destroy_all
   end
 
   def cleanup_created

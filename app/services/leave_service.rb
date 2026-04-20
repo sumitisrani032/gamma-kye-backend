@@ -19,7 +19,7 @@ class LeaveService
       leave_type = LeaveType.find(leave_type_id)
 
       validate_policy!(employee, leave_type, start_date, end_date)
-      validate_no_overlap!(employee, start_date, end_date)
+      validate_no_cross_request_conflicts!(employee, start_date, end_date)
 
       number_of_days = LeaveBalanceCalculator.calculate_leave_days(
         employee: employee, start_date: start_date, end_date: end_date,
@@ -149,10 +149,17 @@ class LeaveService
       end
     end
 
-    def validate_no_overlap!(employee, start_date, end_date)
-      overlapping = LeaveRequest.active.for_employee(employee.id)
-                                .in_range(start_date, end_date)
-      raise OverlappingRequest, "You have an overlapping leave request" if overlapping.exists?
+    # Delegates all cross-request conflict checks to RequestConflictService
+    # so leave, WFH, regularization rules stay in sync and one table of
+    # blocking rules is the source of truth.
+    def validate_no_cross_request_conflicts!(employee, start_date, end_date)
+      (start_date..end_date).each do |date|
+        RequestConflictService.ensure_available!(
+          employee: employee, date: date, for_operation: :leave
+        )
+      rescue RequestConflictService::ConflictError => e
+        raise OverlappingRequest, "#{e.message} (on #{date.strftime('%d %b %Y')})"
+      end
     end
 
     def validate_balance!(employee, leave_type, days)

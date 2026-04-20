@@ -101,10 +101,17 @@ class WfhService
         end
       end
 
-      check_date_conflicts!(employee, date)
-
-      existing = WfhRequest.active.find_by(tenant: Current.tenant, employee: employee, date: date)
-      raise WfhError, "You already have a WFH request for this date" if existing
+      # All cross-request conflict checks (holiday, weekly off, existing leave,
+      # existing WFH, existing regularization, worked days) go through the
+      # centralized RequestConflictService so behavior stays consistent across
+      # leave, WFH, and regularization flows.
+      begin
+        RequestConflictService.ensure_available!(
+          employee: employee, date: date, for_operation: :wfh
+        )
+      rescue RequestConflictService::ConflictError => e
+        raise WfhError, e.message
+      end
     end
 
     def wfh_enabled?
@@ -114,21 +121,6 @@ class WfhService
 
     def on_probation?(employee)
       employee.probation_end_date.present? && employee.probation_end_date > Date.current
-    end
-
-    def check_date_conflicts!(employee, date)
-      if HolidayService.holiday?(employee: employee, date: date)
-        raise WfhError, "Cannot request WFH on a holiday"
-      end
-
-      on_leave = employee.leave_requests.approved
-                         .where("start_date <= ? AND end_date >= ?", date, date).exists?
-      raise WfhError, "You have approved leave on this date" if on_leave
-
-      shift = employee.current_shift
-      if shift&.weekly_off?(date) || date.sunday?
-        raise WfhError, "Cannot request WFH on a weekly off day"
-      end
     end
   end
 end
