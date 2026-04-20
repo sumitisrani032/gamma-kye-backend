@@ -38,6 +38,13 @@ module WorkflowRequestable
       end
 
       record.update!(workflow_instance: instance)
+
+      # If the workflow completed synchronously (e.g. all steps auto-skipped),
+      # the callback loaded a fresh copy of the record and updated its status
+      # directly in the DB. The in-memory `record` passed by the caller is now
+      # stale — reload it so controllers serializing the return value see the
+      # final state (approved/rejected) rather than the initial "pending".
+      record.reload
     end
 
     # ── Cancel a pending request ─────────────────────────────
@@ -51,8 +58,15 @@ module WorkflowRequestable
     end
 
     # ── Workflow completion callback (called by WorkflowService) ──
+    #
+    # IMPORTANT: We look up the record by `entity_id` (not `workflow_instance_id`)
+    # because the workflow may complete synchronously inside `initiate_workflow`
+    # when all steps auto-skip (e.g. CEO applies for leave — no reporting manager,
+    # rank outranks every role step). In that case, the reverse link
+    # `record.workflow_instance_id` is still nil at callback time, and a
+    # reverse-link lookup would return nil → side effects silently skipped.
     def on_workflow_complete(workflow_instance)
-      record = record_class.find_by(workflow_instance_id: workflow_instance.id)
+      record = record_class.find_by(id: workflow_instance.entity_id)
       return unless record
 
       case workflow_instance.status
