@@ -9,7 +9,11 @@ class WorkflowInstanceSerializer
       status: instance.status,
       initiated_by: UserSerializer.basic(instance.initiated_by),
       created_at: instance.created_at,
-      completed_at: instance.completed_at
+      completed_at: instance.completed_at,
+      # Request summary — lets the UI render the same card shape used on
+      # the My Requests page without an extra fetch. Falls through to nil
+      # for unknown entity types or deleted entities.
+      entity: RequestEntitySerializer.from_workflow(instance.entity_type, instance.entity_id)
     }
   end
 
