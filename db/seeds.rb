@@ -53,7 +53,7 @@ locations = {}
 [
   { name: "Bengaluru HQ", code: "BLR", city: "Bengaluru", state: "Karnataka", pincode: "560103", is_headquarters: true },
   { name: "Hyderabad Office", code: "HYD", city: "Hyderabad", state: "Telangana", pincode: "500081", is_headquarters: false },
-  { name: "Mumbai Office", code: "MUM", city: "Mumbai", state: "Maharashtra", pincode: "400076", is_headquarters: false },
+  { name: "Mumbai Office", code: "MUM", city: "Mumbai", state: "Maharashtra", pincode: "400076", is_headquarters: false }
 ].each do |data|
   loc = Location.find_or_create_by!(tenant: tenant, name: data[:name]) do |l|
     l.assign_attributes(data.merge(country: "India", timezone: "Asia/Kolkata"))
@@ -73,7 +73,7 @@ grades = {}
   { name: "G5 - Lead", code: "G5", rank: 5, description: "7-10 years, team leads" },
   { name: "G6 - Manager", code: "G6", rank: 6, description: "10+ years, people managers" },
   { name: "G7 - Sr. Manager/Director", code: "G7", rank: 7, description: "Directors and Sr. Managers" },
-  { name: "G8 - VP/CXO", code: "G8", rank: 8, description: "VP and C-suite" },
+  { name: "G8 - VP/CXO", code: "G8", rank: 8, description: "VP and C-suite" }
 ].each do |data|
   g = Grade.find_or_create_by!(tenant: tenant, name: data[:name]) { |gr| gr.assign_attributes(data) }
   grades[data[:code]] = g
@@ -106,7 +106,7 @@ designations = {}
   { name: "Finance Manager", code: "FIN-MGR", level: 5 },
   { name: "CEO", code: "CEO", level: 8 },
   { name: "CTO", code: "CTO", level: 8 },
-  { name: "VP of Engineering", code: "VPE", level: 7 },
+  { name: "VP of Engineering", code: "VPE", level: 7 }
 ].each do |data|
   d = Designation.find_or_create_by!(tenant: tenant, name: data[:name]) { |des| des.assign_attributes(data) }
   designations[data[:code]] = d
@@ -124,7 +124,7 @@ depts = {}
   { name: "Human Resources", code: "HR" },
   { name: "Finance & Admin", code: "FIN" },
   { name: "Quality Assurance", code: "QA" },
-  { name: "DevOps & Infrastructure", code: "DEVOPS" },
+  { name: "DevOps & Infrastructure", code: "DEVOPS" }
 ].each do |data|
   d = Department.find_or_create_by!(tenant: tenant, company: company, name: data[:name]) { |dep| dep.code = data[:code] }
   depts[data[:code]] = d
@@ -134,7 +134,7 @@ end
 [
   { name: "Backend Engineering", code: "ENG-BE", parent: "ENG" },
   { name: "Frontend Engineering", code: "ENG-FE", parent: "ENG" },
-  { name: "Mobile Engineering", code: "ENG-MOB", parent: "ENG" },
+  { name: "Mobile Engineering", code: "ENG-MOB", parent: "ENG" }
 ].each do |data|
   d = Department.find_or_create_by!(tenant: tenant, company: company, name: data[:name]) do |dep|
     dep.code = data[:code]
@@ -153,7 +153,7 @@ general_shift = Shift.find_or_create_by!(tenant: tenant, name: "General Shift") 
   s.grace_minutes = 15
   s.full_day_hours = 8.0
   s.half_day_hours = 4.0
-  s.weekly_offs = ["saturday", "sunday"]
+  s.weekly_offs = [ "saturday", "sunday" ]
   s.is_default = true
 end
 puts "  ✓ #{general_shift.name} (#{general_shift.start_time.strftime('%H:%M')}-#{general_shift.end_time.strftime('%H:%M')})"
@@ -200,7 +200,7 @@ people = [
 
   # Finance
   { email: "suresh.fin@novatech.com",     first: "Suresh",    last: "Pillai",      role: "Department Manager", dept: "FIN",     desig: "FIN-MGR",   grade: "G5", loc: "BLR", doj: "2024-01-01", manager: "rajesh.ceo@novatech.com" },
-  { email: "anjali.fin@novatech.com",     first: "Anjali",    last: "Tiwari",      role: "Employee",           dept: "FIN",     desig: "FIN",       grade: "G3", loc: "BLR", doj: "2024-10-01", manager: "suresh.fin@novatech.com" },
+  { email: "anjali.fin@novatech.com",     first: "Anjali",    last: "Tiwari",      role: "Employee",           dept: "FIN",     desig: "FIN",       grade: "G3", loc: "BLR", doj: "2024-10-01", manager: "suresh.fin@novatech.com" }
 ]
 
 created = {}
@@ -256,7 +256,7 @@ end
   "QA" => "ravi.qa@novatech.com",
   "DEVOPS" => "sanjay.devops@novatech.com",
   "PROD" => "nisha.pm@novatech.com",
-  "FIN" => "suresh.fin@novatech.com",
+  "FIN" => "suresh.fin@novatech.com"
 }.each do |dept_code, email|
   depts[dept_code].update!(head_employee: created[email][:employee])
 end
@@ -272,7 +272,7 @@ leave_data = [
   { name: "Loss of Pay",      code: "LOP", paid: false, cf: false, color: "#6B7280", quota: 0,  negative: true, max_neg: 30 },
   { name: "Maternity Leave",  code: "ML",  paid: true,  cf: false, color: "#EC4899", quota: 182, gender: "female", max_consec: 182 },
   { name: "Paternity Leave",  code: "PL",  paid: true,  cf: false, color: "#8B5CF6", quota: 15, gender: "male", max_consec: 15 },
-  { name: "Comp Off",         code: "CO",  paid: true,  cf: false, color: "#F59E0B", quota: 0 },
+  { name: "Comp Off",         code: "CO",  paid: true,  cf: false, color: "#F59E0B", quota: 0 }
 ]
 
 leave_data.each do |d|
@@ -326,7 +326,7 @@ Holiday.where(tenant: tenant, holiday_calendar: cal).destroy_all
   { name: "Dussehra",           date: "#{year}-10-02" },
   { name: "Diwali",             date: "#{year}-10-20" },
   { name: "Diwali (Day 2)",     date: "#{year}-10-21" },
-  { name: "Christmas",          date: "#{year}-12-25" },
+  { name: "Christmas",          date: "#{year}-12-25" }
 ].each do |h|
   Holiday.find_or_create_by!(tenant: tenant, holiday_calendar: cal, date: h[:date]) do |hol|
     hol.name = h[:name]; hol.holiday_type = h.fetch(:type, "mandatory")
@@ -508,12 +508,67 @@ WorkflowStepInstance.create!(workflow_instance: wi4,
 lr4.update!(workflow_instance: wi4)
 puts "  ✓ Priya: 1d CL rejected by Deepak"
 
+# 5. Kavita (HR Manager, rank 60): leave auto-approved at step 2 — demonstrates senior-skip
+meena = created["meena.hr@novatech.com"][:employee]
+lr5 = LeaveRequest.create!(tenant: tenant, employee: kavita, leave_type: cl,
+  start_date: Date.current + 20, end_date: Date.current + 20, number_of_days: 1,
+  reason: "Personal commitment", status: "approved", approved_at: 1.hour.ago)
+wi5 = WorkflowInstance.create!(workflow_definition: leave_wf, tenant: tenant,
+  entity_type: "leave_request", entity_id: lr5.id, initiated_by: kavita.user,
+  current_step_order: 2, status: "approved", completed_at: 1.hour.ago)
+WorkflowStepInstance.create!(workflow_instance: wi5,
+  workflow_step: leave_wf.workflow_steps.find_by!(step_order: 1),
+  assigned_to: meena.user, status: "approved", comments: "OK", acted_at: 2.hours.ago)
+WorkflowStepInstance.create!(workflow_instance: wi5,
+  workflow_step: leave_wf.workflow_steps.find_by!(step_order: 2),
+  assigned_to: nil, status: "skipped",
+  comments: "Auto-skipped: initiator already holds an equal or more senior role.",
+  acted_at: 1.hour.ago)
+lr5.update!(workflow_instance: wi5)
+puts "  ✓ Kavita: 1d CL approved (step 2 auto-skipped — senior rank)"
+
+# 6. Rajesh (CEO, no manager + Tenant Admin rank 100): leave auto-approved with both steps skipped
+rajesh = created["rajesh.ceo@novatech.com"][:employee]
+lr6 = LeaveRequest.create!(tenant: tenant, employee: rajesh, leave_type: cl,
+  start_date: Date.current + 25, end_date: Date.current + 25, number_of_days: 1,
+  reason: "Board meeting follow-up", status: "approved", approved_at: 30.minutes.ago)
+wi6 = WorkflowInstance.create!(workflow_definition: leave_wf, tenant: tenant,
+  entity_type: "leave_request", entity_id: lr6.id, initiated_by: rajesh.user,
+  current_step_order: 2, status: "approved", completed_at: 30.minutes.ago)
+WorkflowStepInstance.create!(workflow_instance: wi6,
+  workflow_step: leave_wf.workflow_steps.find_by!(step_order: 1),
+  assigned_to: nil, status: "skipped",
+  comments: "Auto-skipped: initiator has no reporting manager assigned.",
+  acted_at: 31.minutes.ago)
+WorkflowStepInstance.create!(workflow_instance: wi6,
+  workflow_step: leave_wf.workflow_steps.find_by!(step_order: 2),
+  assigned_to: nil, status: "skipped",
+  comments: "Auto-skipped: initiator already holds an equal or more senior role.",
+  acted_at: 30.minutes.ago)
+lr6.update!(workflow_instance: wi6)
+puts "  ✓ Rajesh (CEO): 1d CL auto-approved (both steps skipped)"
+
+# 7. Divya: CL cancelled — demonstrates cancelled state in My Requests
+divya = created["divya.fe@novatech.com"][:employee]
+lr7 = LeaveRequest.create!(tenant: tenant, employee: divya, leave_type: cl,
+  start_date: Date.current + 10, end_date: Date.current + 10, number_of_days: 1,
+  reason: "Doctor appointment - rescheduled", status: "cancelled",
+  cancelled_at: 3.hours.ago, cancellation_reason: "Appointment rescheduled to next month")
+wi7 = WorkflowInstance.create!(workflow_definition: leave_wf, tenant: tenant,
+  entity_type: "leave_request", entity_id: lr7.id, initiated_by: divya.user,
+  current_step_order: 1, status: "cancelled", completed_at: 3.hours.ago)
+WorkflowStepInstance.create!(workflow_instance: wi7,
+  workflow_step: leave_wf.workflow_steps.find_by!(step_order: 1),
+  assigned_to: anita.user, status: "skipped", acted_at: 3.hours.ago)
+lr7.update!(workflow_instance: wi7)
+puts "  ✓ Divya: 1d CL cancelled by employee"
+
 # ─── 14b. Employee Work Modes & WFH Requests ──────────────
 puts "\n--- Seeding WFH data ---"
 WfhRequest.where(tenant: tenant).destroy_all
 
 # Set some employees as hybrid (they can request WFH)
-[arjun, karan, created["divya.fe@novatech.com"][:employee], created["sanjay.devops@novatech.com"][:employee]].each do |emp|
+[ arjun, karan, created["divya.fe@novatech.com"][:employee], created["sanjay.devops@novatech.com"][:employee] ].each do |emp|
   emp.update!(work_mode: "hybrid")
 end
 # Set Sanjay (DevOps) as permanent WFH
@@ -539,13 +594,108 @@ WorkflowStepInstance.create!(workflow_instance: wfh_wi,
 wfh2.update!(workflow_instance: wfh_wi)
 puts "  ✓ Karan: WFH pending for #{Date.current + 3} → Anita (TL)"
 
-# Mark some past attendance as WFH for hybrid employees (random 2 days)
-[arjun, karan].each do |emp|
-  emp.attendance_records.where(tenant: tenant).order(date: :desc).limit(2).each do |rec|
-    rec.update!(work_mode: "wfh", work_mode_source: "request")
-  end
+# WFH request 3: Megha — cancelled WFH (employee changed mind)
+megha = created["megha.qa@novatech.com"][:employee]
+default_policy = WfhPolicy.find_by!(tenant: tenant, name: "Default WFH Policy")
+wfh3 = WfhRequest.create!(tenant: tenant, employee: megha, wfh_policy: default_policy,
+  date: Date.current + 5, reason: "Will work from cafe instead",
+  status: "cancelled", cancelled_at: 2.hours.ago,
+  cancellation_reason: "Decided to come to office")
+wfh_wi3 = WorkflowInstance.create!(workflow_definition: wfh_wf, tenant: tenant,
+  entity_type: "wfh_request", entity_id: wfh3.id, initiated_by: megha.user,
+  current_step_order: 1, status: "cancelled", completed_at: 2.hours.ago)
+WorkflowStepInstance.create!(workflow_instance: wfh_wi3,
+  workflow_step: wfh_wf.workflow_steps.find_by!(step_order: 1),
+  assigned_to: created["ravi.qa@novatech.com"][:user], status: "skipped", acted_at: 2.hours.ago)
+wfh3.update!(workflow_instance: wfh_wi3)
+puts "  ✓ Megha: WFH cancelled by employee"
+
+# Vary work_mode_source on past attendance for richer demo data:
+#   - Arjun's past WFH days: marked via approved request (source: request)
+#   - Karan's past WFH days: marked manually by HR override (source: manual)
+#   - Sanjay (permanent WFH): every day (source: auto)
+arjun.attendance_records.where(tenant: tenant).order(date: :desc).limit(2).each do |rec|
+  rec.update!(work_mode: "wfh", work_mode_source: "request")
 end
-puts "  ✓ Past WFH attendance marked for hybrid employees"
+karan.attendance_records.where(tenant: tenant).order(date: :desc).limit(2).each do |rec|
+  rec.update!(work_mode: "wfh", work_mode_source: "manual")
+end
+sanjay = created["sanjay.devops@novatech.com"][:employee]
+sanjay.attendance_records.where(tenant: tenant).update_all(work_mode: "wfh", work_mode_source: "auto")
+puts "  ✓ Past WFH attendance marked with varied work_mode_source (request/manual/auto)"
+
+# ─── 14c. Attendance Regularizations ──────────────────────
+puts "\n--- Seeding attendance regularizations ---"
+AttendanceRegularization.where(tenant: tenant).destroy_all
+
+# Pick attendance records to regularize. Use Priya (no on_leave conflicts) + Megha.
+# Both should have past attendance from the seed.
+priya_late = priya.attendance_records.where(tenant: tenant, is_late: true).first ||
+             priya.attendance_records.where(tenant: tenant).order(date: :desc).first
+
+if priya_late
+  reg1 = AttendanceRegularization.create!(
+    tenant: tenant,
+    employee: priya,
+    attendance_record: priya_late,
+    original_clock_in: priya_late.clock_in,
+    original_clock_out: priya_late.clock_out,
+    requested_clock_in: priya_late.clock_in - 30.minutes,
+    requested_clock_out: priya_late.clock_out,
+    reason: "Was at the office at 9 AM but biometric was down",
+    status: "pending"
+  )
+  reg_wi1 = WorkflowInstance.create!(workflow_definition: reg_wf, tenant: tenant,
+    entity_type: "attendance_regularization", entity_id: reg1.id,
+    initiated_by: priya.user, current_step_order: 1, status: "in_progress")
+  WorkflowStepInstance.create!(workflow_instance: reg_wi1,
+    workflow_step: reg_wf.workflow_steps.find_by!(step_order: 1),
+    assigned_to: deepak.user, status: "pending")
+  reg1.update!(workflow_instance: reg_wi1)
+  puts "  ✓ Priya: pending regularization for #{priya_late.date} → Deepak"
+end
+
+# Megha — approved regularization (history)
+megha_rec = megha.attendance_records.where(tenant: tenant).order(date: :desc).second
+if megha_rec
+  reg2 = AttendanceRegularization.create!(
+    tenant: tenant,
+    employee: megha,
+    attendance_record: megha_rec,
+    original_clock_in: megha_rec.clock_in,
+    original_clock_out: nil,
+    requested_clock_in: megha_rec.clock_in,
+    requested_clock_out: megha_rec.date.to_time.change(hour: 18, min: 30),
+    reason: "Forgot to clock out — left at 6:30 PM",
+    status: "approved",
+    approved_by_id: created["ravi.qa@novatech.com"][:user].id,
+    approved_at: 2.hours.ago
+  )
+  reg_wi2 = WorkflowInstance.create!(workflow_definition: reg_wf, tenant: tenant,
+    entity_type: "attendance_regularization", entity_id: reg2.id,
+    initiated_by: megha.user, current_step_order: 1, status: "approved", completed_at: 2.hours.ago)
+  WorkflowStepInstance.create!(workflow_instance: reg_wi2,
+    workflow_step: reg_wf.workflow_steps.find_by!(step_order: 1),
+    assigned_to: created["ravi.qa@novatech.com"][:user], status: "approved",
+    comments: "Approved", acted_at: 2.hours.ago)
+  reg2.update!(workflow_instance: reg_wi2)
+  megha_rec.update!(is_regularized: true, status: "regularized",
+                     clock_out: reg2.requested_clock_out)
+  puts "  ✓ Megha: approved regularization for #{megha_rec.date}"
+end
+
+# ─── 14d. Custom Role Example ─────────────────────────────
+# Demonstrates that tenants can create their own roles with custom ranks.
+# This one sits between Department Manager (40) and Senior Manager (60).
+puts "\n--- Seeding custom role example ---"
+custom_role = Role.find_or_create_by!(tenant: tenant, name: "Tech Lead") do |r|
+  r.description = "Technical team lead — approves leave/WFH for direct reports, between Department Manager and HR Manager in seniority."
+  r.is_system_role = false
+  r.rank = 50
+end
+# Assign it to Deepak so the role is in use (won't be deletable, demonstrates guard)
+RbacSeedService.assign_role!(deepak.user, custom_role.name) if !deepak.user.roles.exists?(id: custom_role.id)
+puts "  ✓ Custom role 'Tech Lead' (rank 50) assigned to Deepak"
 
 # ─── 15. Notifications ─────────────────────────────────────
 puts "\n--- Seeding notifications ---"
@@ -562,7 +712,7 @@ Notification.where(tenant: tenant).destroy_all
   { user: created["meena.hr@novatech.com"][:user], title: "New employee joined", body: "Rahul Gupta (Intern) has been onboarded to Backend Engineering.", type: "info" },
   { user: anita.user, title: "WFH request pending", body: "Karan Reddy requested WFH on #{(Date.current + 3).strftime('%d %b')}. Reason: Plumber visit scheduled.", type: "workflow_action", ref_type: "WorkflowInstance", ref_id: wfh_wi.id },
   { user: karan.user, title: "WFH request submitted", body: "Your WFH request for #{(Date.current + 3).strftime('%d %b')} is pending approval.", type: "info" },
-  { user: arjun.user, title: "WFH approved", body: "Your WFH request for #{(Date.current + 1).strftime('%d %b')} has been approved.", type: "workflow_complete" },
+  { user: arjun.user, title: "WFH approved", body: "Your WFH request for #{(Date.current + 1).strftime('%d %b')} has been approved.", type: "workflow_complete" }
 ].each do |n|
   Notification.create!(tenant: tenant, user: n[:user], title: n[:title], body: n[:body],
     notification_type: n[:type], reference_type: n[:ref_type], reference_id: n[:ref_id])
@@ -580,9 +730,9 @@ hr_dir_user = created["meena.hr@novatech.com"][:user]
   { user: ceo_user, action: "create", type: "Department", id: depts["ENG"].id, data: { name: "Engineering" }, ago: 59.days },
   { user: hr_dir_user, action: "create", type: "Employee", id: neha.id, data: { name: "Neha Patel", dept: "Backend Engineering" }, ago: 40.days },
   { user: hr_dir_user, action: "create", type: "Employee", id: arjun.id, data: { name: "Arjun Kumar", dept: "Backend Engineering" }, ago: 30.days },
-  { user: hr_dir_user, action: "update", type: "Employee", id: neha.id, data: { designation: ["Software Engineer", "Senior Software Engineer"] }, ago: 10.days },
-  { user: deepak.user, action: "update", type: "WorkflowStepInstance", data: { status: ["pending", "rejected"], comments: "Sprint deadline" }, ago: 2.days },
-  { user: deepak.user, action: "update", type: "WorkflowStepInstance", data: { status: ["pending", "approved"], comments: "Take care" }, ago: 1.day },
+  { user: hr_dir_user, action: "update", type: "Employee", id: neha.id, data: { designation: [ "Software Engineer", "Senior Software Engineer" ] }, ago: 10.days },
+  { user: deepak.user, action: "update", type: "WorkflowStepInstance", data: { status: [ "pending", "rejected" ], comments: "Sprint deadline" }, ago: 2.days },
+  { user: deepak.user, action: "update", type: "WorkflowStepInstance", data: { status: [ "pending", "approved" ], comments: "Take care" }, ago: 1.day }
 ].each do |d|
   AuditLog.create!(tenant: tenant, user: d[:user], action: d[:action], resource_type: d[:type],
     resource_id: d[:id], changes_data: d[:data], ip_address: "10.0.1.#{rand(2..254)}",
