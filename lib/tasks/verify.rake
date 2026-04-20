@@ -236,6 +236,15 @@ class VerifyRunner
 
   def destroy_lr(lr)
     lr.reload
+    # Refund balance if it was deducted (approved leave). Otherwise tests
+    # accumulate and exhaust the test fixture's balance over many runs.
+    if lr.status == "approved"
+      bal = LeaveBalance.find_by(employee_id: lr.employee_id, leave_type_id: lr.leave_type_id, year: lr.start_date.year)
+      bal&.with_lock do
+        bal.used = [ bal.used - lr.number_of_days, 0 ].max
+        bal.recalculate!
+      end
+    end
     lr.workflow_instance&.workflow_step_instances&.destroy_all
     lr.update_columns(workflow_instance_id: nil)
     WorkflowInstance.where(entity_id: lr.id).destroy_all

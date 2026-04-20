@@ -89,6 +89,40 @@ class WorkflowService
       instance
     end
 
+    # Per-entity cancellation handlers. Each entity type knows how to cancel
+    # itself AND its workflow (services already handle both via cancel_request).
+    # When a user cancels via the workflow detail page, we route through the
+    # entity service so business rules (balance refund, attendance restore,
+    # WFH→office reversal) all fire.
+    ENTITY_CANCEL_HANDLERS = {
+      "leave_request" => ->(instance, reason) {
+        record = LeaveRequest.find_by(id: instance.entity_id)
+        LeaveService.cancel(leave_request: record, reason: reason) if record
+      },
+      "wfh_request" => ->(instance, reason) {
+        record = WfhRequest.find_by(id: instance.entity_id)
+        WfhService.cancel(wfh_request: record, reason: reason) if record
+      },
+      "attendance_regularization" => ->(instance, reason) {
+        record = AttendanceRegularization.find_by(id: instance.entity_id)
+        AttendanceRegularizationService.cancel(regularization: record, reason: reason) if record
+      }
+    }.freeze
+
+    # Cancel a workflow AND its underlying entity together.
+    # Use this from controllers — it ensures entity + workflow stay in sync
+    # so the My Requests view never lags behind the workflow detail view.
+    def cancel_with_entity(instance:, reason: nil)
+      handler = ENTITY_CANCEL_HANDLERS[instance.entity_type]
+      if handler
+        handler.call(instance, reason)
+      else
+        # Unknown entity type — fall back to workflow-only cancel.
+        cancel(instance: instance)
+      end
+      instance.reload
+    end
+
     def audit_workflow_action(instance, action, user:, step: nil, comments: nil)
       AuditLogService.log(
         action: action,

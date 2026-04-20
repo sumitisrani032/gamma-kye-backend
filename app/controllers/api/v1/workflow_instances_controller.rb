@@ -73,13 +73,20 @@ module Api
           return render_error("You can only cancel workflows you initiated", status: :forbidden)
         end
 
-        WorkflowService.cancel(instance: @instance)
+        # Route through the entity service so the underlying request
+        # (leave_request / wfh_request / regularization) is also cancelled.
+        # Without this, the workflow ends up "cancelled" but the request stays
+        # "pending" — and the My Requests view shows stale data.
+        WorkflowService.cancel_with_entity(instance: @instance, reason: params[:reason])
 
         render_success(
-          message: "Workflow cancelled",
+          message: "Cancelled",
           workflow_instance: WorkflowInstanceSerializer.basic(@instance.reload)
         )
-      rescue WorkflowService::InvalidTransition => e
+      rescue WorkflowService::InvalidTransition,
+             LeaveService::LeaveError,
+             WfhService::WfhError,
+             AttendanceRegularizationService::RegularizationError => e
         render_error(e.message, status: :unprocessable_entity)
       end
 
