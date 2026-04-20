@@ -50,6 +50,10 @@ Rails.application.routes.draw do
 
       resources :employees, only: [ :index, :show ]
 
+      # Unified "My Requests" — aggregates leave, WFH, regularization for the
+      # current employee. Use this for the "My Requests" tab in the UI.
+      resources :my_requests, only: [ :index ], controller: "my_requests"
+
       resources :leave_requests, only: [ :index, :show, :create ] do
         member do
           post :cancel
