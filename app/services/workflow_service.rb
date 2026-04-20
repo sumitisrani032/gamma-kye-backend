@@ -3,16 +3,6 @@ class WorkflowService
   class InvalidTransition < WorkflowError; end
   class ApproverNotFound < WorkflowError; end
 
-  # Seniority ranks for system roles. Higher rank = more senior.
-  # When initiator's highest rank >= a role-based step's required rank, that step is auto-skipped.
-  ROLE_RANKS = {
-    "Tenant Admin"       => 100,
-    "HR Director"        => 80,
-    "HR Manager"         => 60,
-    "Department Manager" => 40,
-    "Employee"           => 20
-  }.freeze
-
   class << self
     # Start a new workflow instance for an entity
     def start(definition:, entity_type:, entity_id:, initiated_by:)
@@ -331,21 +321,22 @@ class WorkflowService
 
     # Only applies to role-based steps. Reporting-manager and department-head
     # steps are NOT auto-skipped — those reflect org structure, not role seniority.
+    #
+    # Ranks come from the `roles.rank` column (per-tenant, configurable).
+    # A rank of 0 means "never outranks anyone", which is the default for custom roles.
     def skip_step_for_senior_initiator?(step, instance)
       return false unless step.approver_type.start_with?("role:")
 
-      required_role = step.approver_type.sub("role:", "")
-      required_rank = ROLE_RANKS[required_role]
-      return false unless required_rank
+      required_role_name = step.approver_type.sub("role:", "")
+      required_role = Role.find_by(tenant_id: instance.tenant_id, name: required_role_name)
+      return false unless required_role && required_role.rank.positive?
 
       initiator_rank = initiator_highest_rank(instance.initiated_by)
-      return false unless initiator_rank
-
-      initiator_rank >= required_rank
+      initiator_rank >= required_role.rank
     end
 
     def initiator_highest_rank(user)
-      user.roles.pluck(:name).filter_map { |n| ROLE_RANKS[n] }.max
+      user.roles.maximum(:rank) || 0
     end
 
     def notify_approver(instance, step_instance)

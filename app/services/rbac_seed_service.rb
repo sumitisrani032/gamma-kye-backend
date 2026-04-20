@@ -185,14 +185,18 @@ class RbacSeedService
     { resource: "wfh_policy", action: "delete", scope: "global", description: "Delete WFH policies" }
   ].freeze
 
-  # System roles created for every tenant with their permission sets
+  # System roles created for every tenant with their permission sets.
+  # `rank` is used by WorkflowService to auto-skip role-based approval steps
+  # when the initiator outranks the required approver.
   SYSTEM_ROLES = {
     "Tenant Admin" => {
       description: "Full access to all modules within the tenant",
+      rank: 100,
       permissions: :all
     },
     "HR Director" => {
       description: "Senior HR leader with global access to all HR modules",
+      rank: 80,
       permissions: ->(perms) {
         # Phase 0: core HR resources (global), workflows, files, audit
         # Phase 1: org structure (read/update), leave config (all), attendance config (all), regularization approvals
@@ -224,6 +228,7 @@ class RbacSeedService
     },
     "HR Manager" => {
       description: "Manages HR operations for assigned departments",
+      rank: 60,
       permissions: ->(perms) {
         # Phase 0: employee/leave/attendance at department scope, user read, workflow read
         # Phase 1: org structure read, leave config read, attendance config read, regularization at department
@@ -255,6 +260,7 @@ class RbacSeedService
     },
     "Department Manager" => {
       description: "Manages their team — approve leaves, view attendance, do reviews",
+      rank: 40,
       permissions: ->(perms) {
         # Phase 0: employee/leave/attendance at team scope
         # Phase 1: org structure read (for dropdowns only — NOT config pages)
@@ -282,6 +288,7 @@ class RbacSeedService
     },
     "Employee" => {
       description: "Standard employee with self-service access",
+      rank: 20,
       permissions: ->(perms) {
         perms.select { |p|
           p[:scope] == "self" ||
@@ -314,6 +321,12 @@ class RbacSeedService
         role = tenant.roles.find_or_create_by!(name: role_name) do |r|
           r.description = config[:description]
           r.is_system_role = true
+          r.rank = config[:rank] || 0
+        end
+
+        # Keep rank in sync for existing system roles (e.g. when we change the hierarchy)
+        if config[:rank] && role.rank != config[:rank]
+          role.update!(rank: config[:rank])
         end
 
         # Resolve permissions
