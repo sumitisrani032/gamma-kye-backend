@@ -18,6 +18,9 @@ class AttendanceRegularizationService
 
     # ── Request regularization ───────────────────────────────
     def request(employee:, attendance_record:, clock_in:, clock_out:, reason:)
+      raise RegularizationError, "Attendance record not found" if attendance_record.nil? || !attendance_record.persisted?
+      raise RegularizationError, "You can only regularize your own attendance" if attendance_record.employee_id != employee.id
+
       validate_record_is_regularizable!(attendance_record)
       validate_times!(clock_in, clock_out)
       validate_no_cross_request_conflicts!(employee, attendance_record.date)
@@ -46,6 +49,14 @@ class AttendanceRegularizationService
     # ── Cancel ───────────────────────────────────────────────
     def cancel(regularization:, reason: nil)
       cancel_request(regularization, reason: reason)
+    end
+
+    # ── Domain-specific: what happens after rejection ────────
+    # The original attendance record is left untouched — the employee's actual
+    # attendance still stands as it was (absent / late present). Rejection
+    # notification is handled by the shared concern.
+    def after_rejection(_regularization)
+      # Intentionally empty.
     end
 
     # ── Domain-specific: what happens after approval ─────────

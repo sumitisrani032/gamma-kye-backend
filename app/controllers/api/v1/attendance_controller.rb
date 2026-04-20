@@ -30,12 +30,12 @@ module Api
 
         record = AttendanceService.clock_in(
           employee: employee,
-          timestamp: params[:timestamp] ? Time.parse(params[:timestamp]) : Time.current,
+          timestamp: parse_timestamp(params[:timestamp]),
           source: params.fetch(:source, "web"),
           work_mode: params[:work_mode]
         )
         render_success(message: "Clocked in", attendance: AttendanceRecordSerializer.basic(record))
-      rescue AttendanceService::AttendanceError => e
+      rescue AttendanceService::AttendanceError, ArgumentError => e
         render_error(e.message, status: :unprocessable_entity)
       end
 
@@ -45,10 +45,10 @@ module Api
 
         record = AttendanceService.clock_out(
           employee: employee,
-          timestamp: params[:timestamp] ? Time.parse(params[:timestamp]) : Time.current
+          timestamp: parse_timestamp(params[:timestamp])
         )
         render_success(message: "Clocked out", attendance: AttendanceRecordSerializer.basic(record))
-      rescue AttendanceService::AttendanceError => e
+      rescue AttendanceService::AttendanceError, ArgumentError => e
         render_error(e.message, status: :unprocessable_entity)
       end
 
@@ -114,6 +114,17 @@ module Api
         else
           render_success(wfh_policy: nil, message: "No WFH policy applicable to you")
         end
+      end
+
+      private
+
+      # Parse a client-supplied timestamp safely. ArgumentError is rescued in
+      # the action and converted to a 422 instead of bubbling up as a 500.
+      def parse_timestamp(value)
+        return Time.current if value.blank?
+        Time.parse(value.to_s)
+      rescue ArgumentError
+        raise ArgumentError, "Invalid timestamp format: #{value.inspect}. Use ISO 8601."
       end
     end
   end

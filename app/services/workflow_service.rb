@@ -30,9 +30,13 @@ class WorkflowService
 
     # Approve the current pending step
     def approve_step(step_instance:, user:, comments: nil)
-      validate_can_act!(step_instance, user)
-
       ActiveRecord::Base.transaction do
+        # Lock the row first so concurrent approve/reject calls serialize.
+        # validate_can_act! is then re-checked under the lock to prevent the
+        # race where two requests both pass the initial check before either updates.
+        step_instance.lock!
+        validate_can_act!(step_instance, user)
+
         step_instance.update!(
           status: "approved",
           comments: comments,
@@ -50,9 +54,10 @@ class WorkflowService
 
     # Reject the current pending step
     def reject_step(step_instance:, user:, comments: nil)
-      validate_can_act!(step_instance, user)
-
       ActiveRecord::Base.transaction do
+        step_instance.lock!
+        validate_can_act!(step_instance, user)
+
         step_instance.update!(
           status: "rejected",
           comments: comments,

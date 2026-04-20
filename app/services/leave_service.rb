@@ -101,6 +101,14 @@ class LeaveService
       mark_attendance_on_leave(leave_request)
     end
 
+    # ── Domain-specific: what happens after rejection ────────
+    # No balance to refund (none was deducted), no attendance to restore.
+    # The shared concern already sends a "rejected" notification — this hook
+    # is a no-op for leave but documented for clarity.
+    def after_rejection(_leave_request)
+      # Intentionally empty.
+    end
+
     private
 
     def validate_policy!(employee, leave_type, start_date, end_date)
@@ -191,18 +199,30 @@ class LeaveService
     end
 
     def restore_attendance_from_leave(leave_request)
+      employee = leave_request.employee
       (leave_request.start_date..leave_request.end_date).each do |date|
-        record = AttendanceRecord.find_by(
+        record = AttendanceRecord.where(
           tenant: leave_request.tenant,
-          employee: leave_request.employee,
+          employee: employee,
           date: date,
           status: "on_leave"
-        )
+        ).lock.first
         next unless record
 
-        # Reset to "absent" since the leave is no longer valid for this date.
-        # If the employee works on this day, clock_in will flip it to "present".
-        record.update!(status: "absent", source: "system")
+        # Restore to the date's true underlying status. If the date is also
+        # a holiday or weekly off, those system states must be preserved —
+        # blanket "absent" would lose that information and ghost-block future
+        # actions via RequestConflictService.
+        new_status =
+          if HolidayService.holiday?(employee: employee, date: date)
+            "holiday"
+          elsif HolidayService.weekly_off?(employee: employee, date: date)
+            "weekly_off"
+          else
+            "absent"
+          end
+
+        record.update!(status: new_status, source: "system")
       end
     end
 

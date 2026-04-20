@@ -93,19 +93,31 @@ class WfhService
       )
     end
 
+    # ── Domain-specific: what happens after rejection ────────
+    # No attendance to restore (mark_wfh was never called for rejected requests).
+    # Rejection notification is handled by the shared concern.
+    def after_rejection(_wfh_request)
+      # Intentionally empty.
+    end
+
     # Reverse the work_mode change made by mark_wfh. Only acts on records
     # that were stamped by THIS request (work_mode_source: "request"); leaves
     # records modified by other paths (manual override, permanent WFH) untouched.
+    #
+    # Pessimistic lock prevents races with concurrent clock-in / clock-out
+    # which also writes work_mode_source on the same row.
     def restore_attendance_work_mode(wfh_request)
-      record = AttendanceRecord.find_by(
-        tenant: wfh_request.tenant,
-        employee: wfh_request.employee,
-        date: wfh_request.date
-      )
-      return unless record
-      return unless record.work_mode == "wfh" && record.work_mode_source == "request"
+      AttendanceRecord.transaction do
+        record = AttendanceRecord.where(
+          tenant: wfh_request.tenant,
+          employee: wfh_request.employee,
+          date: wfh_request.date
+        ).lock.first
+        return unless record
+        return unless record.work_mode == "wfh" && record.work_mode_source == "request"
 
-      record.update!(work_mode: "office", work_mode_source: "auto")
+        record.update!(work_mode: "office", work_mode_source: "auto")
+      end
     end
 
     private
