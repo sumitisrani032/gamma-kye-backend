@@ -51,19 +51,67 @@ class LeaveService
     end
 
     # ── Cancel ───────────────────────────────────────────────
+    # Supports two paths:
+    #   1. Pending request → cancel + cancel workflow (shared via WorkflowRequestable)
+    #   2. Approved request with future start_date → refund balance, unmark attendance, notify
+    #      (approved requests that have already started cannot be cancelled — contact HR)
     def cancel(leave_request:, reason:)
-      cancel_request(leave_request, reason: reason)
+      case leave_request.status
+      when "pending"
+        cancel_request(leave_request, reason: reason)
+      when "approved"
+        cancel_approved(leave_request, reason: reason)
+      else
+        raise LeaveError, "Cannot cancel a #{leave_request.status} leave request"
+      end
+    end
+
+    def cancel_approved(leave_request, reason:)
+      if leave_request.start_date <= Date.current
+        raise LeaveError,
+              "Cannot cancel a leave that has already started. " \
+              "Contact HR if you returned early."
+      end
+
+      ActiveRecord::Base.transaction do
+        leave_request.update!(
+          status: "cancelled",
+          cancelled_at: Time.current,
+          cancellation_reason: reason
+        )
+
+        refund_balance(leave_request)
+        restore_attendance_from_leave(leave_request)
+
+        NotificationService.notify(
+          user: leave_request.employee.user,
+          title: "Leave cancelled",
+          body: "Your #{record_label(leave_request)} has been cancelled and balance refunded.",
+          type: "workflow_complete",
+          reference_type: "LeaveRequest",
+          reference_id: leave_request.id
+        )
+      end
     end
 
     # ── Domain-specific: what happens after approval ─────────
     def after_approval(leave_request)
       deduct_balance(leave_request)
+      cancel_conflicting_wfh(leave_request)
       mark_attendance_on_leave(leave_request)
     end
 
     private
 
     def validate_policy!(employee, leave_type, start_date, end_date)
+      raise PolicyViolation, "Start date cannot be after end date" if start_date > end_date
+
+      # Past-date guard. Only allow back-dated applications for leave types that
+      # explicitly opt in (e.g., Sick Leave with doctor's note applied after the fact).
+      unless leave_type.allow_backdated_application?
+        raise PolicyViolation, "Cannot apply for leave on past dates" if start_date < Date.current
+      end
+
       policy = LeavePolicy.active.effective_on(start_date)
                           .where(leave_type: leave_type)
                           .find { |p| p.applicable_to_employee?(employee) }
@@ -121,6 +169,36 @@ class LeaveService
       end
     end
 
+    def refund_balance(leave_request)
+      balance = LeaveBalance.find_by(
+        employee: leave_request.employee,
+        leave_type: leave_request.leave_type,
+        year: leave_request.start_date.year
+      )
+      return unless balance
+
+      balance.with_lock do
+        balance.used = [ balance.used - leave_request.number_of_days, 0 ].max
+        balance.recalculate!
+      end
+    end
+
+    def restore_attendance_from_leave(leave_request)
+      (leave_request.start_date..leave_request.end_date).each do |date|
+        record = AttendanceRecord.find_by(
+          tenant: leave_request.tenant,
+          employee: leave_request.employee,
+          date: date,
+          status: "on_leave"
+        )
+        next unless record
+
+        # Reset to "absent" since the leave is no longer valid for this date.
+        # If the employee works on this day, clock_in will flip it to "present".
+        record.update!(status: "absent", source: "system")
+      end
+    end
+
     def deduct_balance(leave_request)
       balance = LeaveBalance.find_by(
         employee: leave_request.employee,
@@ -140,6 +218,27 @@ class LeaveService
         next unless HolidayService.working_day?(employee: leave_request.employee, date: date)
 
         AttendanceService.mark_on_leave(employee: leave_request.employee, date: date)
+      end
+    end
+
+    # Leave takes precedence over WFH: when leave is approved for a date,
+    # any pending or approved WFH request on that date is cancelled so the
+    # employee's attendance reflects "on leave" (not WFH).
+    def cancel_conflicting_wfh(leave_request)
+      WfhRequest.where(
+        tenant: leave_request.tenant,
+        employee: leave_request.employee,
+        date: leave_request.start_date..leave_request.end_date,
+        status: %w[pending approved]
+      ).find_each do |wfh|
+        wfh.update!(
+          status: "cancelled",
+          cancelled_at: Time.current,
+          cancellation_reason: "Auto-cancelled: leave approved for this date"
+        )
+        if wfh.workflow_instance && wfh.workflow_instance.status.in?(%w[pending in_progress])
+          WorkflowService.cancel(instance: wfh.workflow_instance)
+        end
       end
     end
   end

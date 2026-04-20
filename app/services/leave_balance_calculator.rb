@@ -33,7 +33,15 @@ class LeaveBalanceCalculator
       balance = LeaveBalance.find_by(employee: employee, leave_type: leave_type, year: year)
       return 0 unless balance
 
-      balance.available
+      balance.available - pending_days(employee: employee, leave_type: leave_type, year: year)
+    end
+
+    # Days locked by pending leave requests. Must be subtracted from available
+    # balance to prevent over-allocation through concurrent requests.
+    def pending_days(employee:, leave_type:, year: Date.current.year)
+      LeaveRequest.where(employee: employee, leave_type: leave_type, status: "pending")
+                  .where("EXTRACT(YEAR FROM start_date) = ?", year)
+                  .sum(:number_of_days).to_f
     end
 
     def accrue_monthly(employee:, leave_type:, policy:, year:, month:)
