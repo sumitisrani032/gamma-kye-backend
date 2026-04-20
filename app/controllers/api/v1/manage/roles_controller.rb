@@ -2,7 +2,7 @@ module Api
   module V1
     module Manage
       class RolesController < Api::BaseController
-        before_action -> { authorize!("role", "read") }, only: [ :index, :show ]
+        before_action -> { authorize!("role", "read") }, only: [ :index, :show, :rank_guide, :templates ]
         before_action -> { authorize!("role", "create") }, only: [ :create ]
         before_action -> { authorize!("role", "update") }, only: [ :update, :assign_permissions ]
         before_action -> { authorize!("role", "delete") }, only: [ :destroy ]
@@ -58,6 +58,36 @@ module Api
 
           @role.destroy!
           render_success(message: "Role deleted")
+        end
+
+        # GET /manage/roles/rank_guide
+        # Returns the semantic tiers so the UI can explain what each rank means.
+        def rank_guide
+          render_success(
+            min_rank: Role::MIN_RANK,
+            max_rank: Role::MAX_RANK,
+            tiers: Role::RANK_TIERS
+          )
+        end
+
+        # GET /manage/roles/templates
+        # Returns system roles as copyable presets. UI shows a "Copy from..."
+        # dropdown so HR can create a new role based on HR Manager / Department Manager / etc.
+        # Response includes permissions so the UI can pre-select them in the new role form.
+        def templates
+          templates = Role.system_roles.includes(:permissions).order(:rank).reverse_order.map do |role|
+            {
+              source_role_id: role.id,
+              name: role.name,
+              description: role.description,
+              rank: role.rank,
+              tier_label: role.tier_label,
+              permission_ids: role.permissions.pluck(:id),
+              permissions_count: role.permissions.size
+            }
+          end
+
+          render_success(templates: templates)
         end
 
         # PUT /manage/roles/:id/permissions

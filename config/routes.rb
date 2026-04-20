@@ -110,6 +110,10 @@ Rails.application.routes.draw do
         # Phase 0
         resources :roles do
           put :permissions, to: "roles#assign_permissions", on: :member
+          collection do
+            get :rank_guide
+            get :templates
+          end
         end
         resources :permissions, only: [ :index ]
         resources :users, only: [ :index, :show, :update ] do
