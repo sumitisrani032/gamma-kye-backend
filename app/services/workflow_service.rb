@@ -160,12 +160,32 @@ class WorkflowService
       step = instance.workflow_definition.workflow_steps.find_by!(step_order: step_order)
       assignee = resolve_approver(step, instance)
 
-      WorkflowStepInstance.create!(
+      step_instance = WorkflowStepInstance.create!(
         workflow_instance: instance,
         workflow_step: step,
         assigned_to: assignee,
         status: "pending"
       )
+
+      notify_approver(instance, step_instance)
+      step_instance
+    end
+
+    def notify_approver(instance, step_instance)
+      initiator = instance.initiated_by
+      initiator_name = initiator.employee&.full_name || initiator.full_name
+      request_label = instance.entity_type.humanize.titleize
+
+      NotificationService.notify(
+        user: step_instance.assigned_to,
+        title: "#{request_label} pending approval",
+        body: "#{initiator_name} has submitted a #{request_label.downcase}. Please review.",
+        type: "workflow_action",
+        reference_type: "WorkflowInstance",
+        reference_id: instance.id
+      )
+    rescue => e
+      Rails.logger.error("Failed to notify approver for workflow #{instance.id}: #{e.message}")
     end
   end
 end
