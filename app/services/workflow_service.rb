@@ -74,35 +74,74 @@ class WorkflowService
 
     # Resolve who should approve a given step
     def resolve_approver(step, instance)
-      case step.approver_type
+      excluded_ids = excluded_approver_ids(instance)
+
+      user = case step.approver_type
       when "specific_user"
-        user = User.find_by(id: step.approver_value)
-        raise ApproverNotFound, "User #{step.approver_value} not found" unless user
-        user
+             resolve_specific_user(step)
       when /\Arole:/
-        role_name = step.approver_type.sub("role:", "")
-        user = User.joins(:roles)
-                    .where(roles: { name: role_name, tenant_id: instance.tenant_id })
-                    .first
-        raise ApproverNotFound, "No user with role '#{role_name}' found" unless user
-        user
+             resolve_role_approver(step, instance, excluded_ids)
       when "reporting_manager"
-        employee = Employee.find_by(user_id: instance.initiated_by_id)
-        raise ApproverNotFound, "Employee record not found for initiator" unless employee
-        manager = employee.reporting_manager
-        raise ApproverNotFound, "Reporting manager not assigned" unless manager
-        manager.user
+             resolve_reporting_manager(instance)
       when "department_head"
-        employee = Employee.find_by(user_id: instance.initiated_by_id)
-        raise ApproverNotFound, "Employee record not found for initiator" unless employee
-        dept = employee.department
-        raise ApproverNotFound, "Department not assigned" unless dept
-        head = dept.head_employee
-        raise ApproverNotFound, "Department head not assigned" unless head
-        head.user
+             resolve_department_head(instance)
       else
-        raise WorkflowError, "Unknown approver type: #{step.approver_type}"
+             raise WorkflowError, "Unknown approver type: #{step.approver_type}"
       end
+
+      if excluded_ids.include?(user.id)
+        raise ApproverNotFound,
+              "Cannot assign approval to #{user.full_name} — they initiated this request or have already acted on it. " \
+              "Please configure a different approver in the workflow."
+      end
+
+      user
+    end
+
+    def excluded_approver_ids(instance)
+      ids = [ instance.initiated_by_id ]
+      ids += instance.workflow_step_instances
+                     .where.not(status: %w[pending skipped])
+                     .pluck(:assigned_to_id)
+      ids.compact.uniq
+    end
+
+    def resolve_specific_user(step)
+      user = User.find_by(id: step.approver_value)
+      raise ApproverNotFound, "User #{step.approver_value} not found" unless user
+      user
+    end
+
+    def resolve_role_approver(step, instance, excluded_ids)
+      role_name = step.approver_type.sub("role:", "")
+      user = User.joins(:roles)
+                 .where(roles: { name: role_name, tenant_id: instance.tenant_id })
+                 .where.not(id: excluded_ids)
+                 .first
+      unless user
+        raise ApproverNotFound,
+              "No eligible user with role '#{role_name}' found (excluding the requester and previous approvers). " \
+              "Please assign this role to another user or update the workflow."
+      end
+      user
+    end
+
+    def resolve_reporting_manager(instance)
+      employee = Employee.find_by(user_id: instance.initiated_by_id)
+      raise ApproverNotFound, "Employee record not found for initiator" unless employee
+      manager = employee.reporting_manager
+      raise ApproverNotFound, "Reporting manager not assigned" unless manager
+      manager.user
+    end
+
+    def resolve_department_head(instance)
+      employee = Employee.find_by(user_id: instance.initiated_by_id)
+      raise ApproverNotFound, "Employee record not found for initiator" unless employee
+      dept = employee.department
+      raise ApproverNotFound, "Department not assigned" unless dept
+      head = dept.head_employee
+      raise ApproverNotFound, "Department head not assigned" unless head
+      head.user
     end
 
     private
