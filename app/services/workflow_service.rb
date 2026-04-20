@@ -3,6 +3,16 @@ class WorkflowService
   class InvalidTransition < WorkflowError; end
   class ApproverNotFound < WorkflowError; end
 
+  # Seniority ranks for system roles. Higher rank = more senior.
+  # When initiator's highest rank >= a role-based step's required rank, that step is auto-skipped.
+  ROLE_RANKS = {
+    "Tenant Admin"       => 100,
+    "HR Director"        => 80,
+    "HR Manager"         => 60,
+    "Department Manager" => 40,
+    "Employee"           => 20
+  }.freeze
+
   class << self
     # Start a new workflow instance for an entity
     def start(definition:, entity_type:, entity_id:, initiated_by:)
@@ -197,6 +207,19 @@ class WorkflowService
 
     def create_next_step_instance(instance, step_order)
       step = instance.workflow_definition.workflow_steps.find_by!(step_order: step_order)
+
+      if skip_step_for_senior_initiator?(step, instance)
+        WorkflowStepInstance.create!(
+          workflow_instance: instance,
+          workflow_step: step,
+          status: "skipped",
+          comments: "Auto-skipped: initiator already holds an equal or more senior role.",
+          acted_at: Time.current
+        )
+        advance_workflow(instance)
+        return
+      end
+
       assignee = resolve_approver(step, instance)
 
       step_instance = WorkflowStepInstance.create!(
@@ -208,6 +231,25 @@ class WorkflowService
 
       notify_approver(instance, step_instance)
       step_instance
+    end
+
+    # Only applies to role-based steps. Reporting-manager and department-head
+    # steps are NOT auto-skipped — those reflect org structure, not role seniority.
+    def skip_step_for_senior_initiator?(step, instance)
+      return false unless step.approver_type.start_with?("role:")
+
+      required_role = step.approver_type.sub("role:", "")
+      required_rank = ROLE_RANKS[required_role]
+      return false unless required_rank
+
+      initiator_rank = initiator_highest_rank(instance.initiated_by)
+      return false unless initiator_rank
+
+      initiator_rank >= required_rank
+    end
+
+    def initiator_highest_rank(user)
+      user.roles.pluck(:name).filter_map { |n| ROLE_RANKS[n] }.max
     end
 
     def notify_approver(instance, step_instance)

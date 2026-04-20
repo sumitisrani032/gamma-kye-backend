@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_15_120005) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_20_120001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -875,7 +875,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_15_120005) do
 
   create_table "workflow_step_instances", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "acted_at"
-    t.uuid "assigned_to_id", null: false
+    t.uuid "assigned_to_id"
     t.text "comments"
     t.datetime "created_at", null: false
     t.string "status", limit: 20, default: "pending", null: false
