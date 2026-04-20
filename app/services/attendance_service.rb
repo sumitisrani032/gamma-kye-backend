@@ -19,6 +19,13 @@ class AttendanceService
 
       record = find_or_create_record(employee, timestamp.to_date)
 
+      # Block clock-in on days already locked to a system status. Clocking in would
+      # silently overwrite these in recalculate_daily_record (via determine_status),
+      # leaving stale leave/holiday records in place but attendance showing "present".
+      if record.persisted? && record.status.in?(%w[on_leave holiday])
+        raise AttendanceError, clock_in_blocked_message(record.status)
+      end
+
       # Save the record first if it's new (so sessions can be created on it)
       unless record.persisted?
         record.shift = shift
@@ -174,6 +181,15 @@ class AttendanceService
     end
 
     private
+
+    def clock_in_blocked_message(status)
+      case status
+      when "on_leave"
+        "You have approved leave today. Cancel the leave request first if you want to work."
+      when "holiday"
+        "Today is marked as a holiday. Contact HR if you need to work and earn comp-off."
+      end
+    end
 
     def resolve_work_mode(employee, date, explicit_mode)
       if explicit_mode.present?

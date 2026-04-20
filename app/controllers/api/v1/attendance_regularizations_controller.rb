@@ -5,25 +5,16 @@ module Api
         employee = current_user.employee
         return render_error("Employee profile not found", status: :not_found) unless employee
 
-        regularizations = employee.attendance_regularizations.includes(:attendance_record).order(created_at: :desc)
+        regularizations = employee.attendance_regularizations
+                                  .includes(:attendance_record)
+                                  .order(created_at: :desc)
 
-        render_success(regularizations: regularizations.map { |r|
-          { id: r.id, date: r.attendance_record.date, original_clock_in: r.original_clock_in,
-            original_clock_out: r.original_clock_out, requested_clock_in: r.requested_clock_in,
-            requested_clock_out: r.requested_clock_out, reason: r.reason, status: r.status,
-            created_at: r.created_at }
-        })
+        render_success(regularizations: regularizations.map { |r| AttendanceRegularizationSerializer.basic(r) })
       end
 
       def show
-        regularization = AttendanceRegularization.find(params[:id])
-        render_success(regularization: {
-          id: regularization.id, date: regularization.attendance_record.date,
-          original_clock_in: regularization.original_clock_in, original_clock_out: regularization.original_clock_out,
-          requested_clock_in: regularization.requested_clock_in, requested_clock_out: regularization.requested_clock_out,
-          reason: regularization.reason, status: regularization.status,
-          workflow_instance_id: regularization.workflow_instance_id, created_at: regularization.created_at
-        })
+        regularization = AttendanceRegularization.includes(:attendance_record).find(params[:id])
+        render_success(regularization: AttendanceRegularizationSerializer.detailed(regularization))
       end
 
       def create
@@ -40,7 +31,10 @@ module Api
           reason: params[:reason]
         )
 
-        render_created(message: "Regularization request submitted", regularization: { id: regularization.id, status: regularization.status })
+        render_created(
+          message: "Regularization request submitted",
+          regularization: AttendanceRegularizationSerializer.detailed(regularization)
+        )
       rescue AttendanceRegularizationService::RegularizationError => e
         render_error(e.message, status: :unprocessable_entity)
       end
@@ -60,7 +54,10 @@ module Api
           WorkflowService.cancel(instance: regularization.workflow_instance)
         end
 
-        render_success(message: "Regularization cancelled")
+        render_success(
+          message: "Regularization cancelled",
+          regularization: AttendanceRegularizationSerializer.basic(regularization.reload)
+        )
       end
     end
   end

@@ -45,13 +45,6 @@ class CalendarService
       day = { date: date.iso8601, day_name: date.strftime("%A").downcase, day_of_week: date.wday }
       is_weekly_off = shift&.weekly_off?(date) || date.sunday?
 
-      # Determine work_mode for the day
-      day[:work_mode] = if attendance&.work_mode == "wfh" || wfh&.dig(:status) == "approved"
-                          "wfh"
-      else
-                          "office"
-      end
-
       if holiday
         day.merge!(type: "holiday", label: holiday.name, holiday_type: holiday.holiday_type, is_half_day: holiday.is_half_day)
       elsif leave
@@ -70,8 +63,26 @@ class CalendarService
         day.merge!(type: "absent", label: "No Record")
       end
 
+      # work_mode is only meaningful when the employee actually works that day
+      # (present/half_day/regularized/absent on a working day, or a future day
+      # with a pending WFH request). On leave/holiday/weekly_off days it's nil
+      # so the UI doesn't render a confusing "Office" badge next to "On Leave".
+      day[:work_mode] = resolve_work_mode_for_day(day[:type], attendance, wfh)
+
       day[:actions] = resolve_actions(date, day[:type], attendance, leave, holiday, wfh)
       day
+    end
+
+    def resolve_work_mode_for_day(type, attendance, wfh)
+      return nil if type.in?(%w[on_leave holiday weekly_off])
+
+      if attendance&.work_mode == "wfh" || wfh&.dig(:status) == "approved"
+        "wfh"
+      elsif type == "future" && wfh.nil?
+        nil  # don't assume office for future days with no attendance yet
+      else
+        "office"
+      end
     end
 
     def resolve_actions(date, type, attendance, leave, holiday, wfh = nil)
@@ -108,7 +119,8 @@ class CalendarService
         weekly_offs: days.count { |d| d[:type] == "weekly_off" },
         half_days: days.count { |d| d[:type] == "half_day" },
         late: days.count { |d| d[:is_late] == true },
-        wfh_days: days.count { |d| d[:work_mode] == "wfh" }
+        # Only count WFH days that were actual working days (not future, not holiday)
+        wfh_days: days.count { |d| d[:work_mode] == "wfh" && d[:type].in?(%w[present half_day regularized]) }
       }
     end
 
