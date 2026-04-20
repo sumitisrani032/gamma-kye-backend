@@ -124,13 +124,14 @@ class WorkflowService
 
     def resolve_role_approver(step, instance, excluded_ids)
       role_name = step.approver_type.sub("role:", "")
-      user = User.joins(:roles)
+      user = User.active
+                 .joins(:roles)
                  .where(roles: { name: role_name, tenant_id: instance.tenant_id })
                  .where.not(id: excluded_ids)
                  .first
       unless user
         raise ApproverNotFound,
-              "No eligible user with role '#{role_name}' found (excluding the requester and previous approvers). " \
+              "No eligible active user with role '#{role_name}' found (excluding the requester and previous approvers). " \
               "Please assign this role to another user or update the workflow."
       end
       user
@@ -141,6 +142,7 @@ class WorkflowService
       raise ApproverNotFound, "Employee record not found for initiator" unless employee
       manager = employee.reporting_manager
       raise ApproverNotFound, "Reporting manager not assigned" unless manager
+      ensure_active_approver!(manager.user, "reporting manager")
       manager.user
     end
 
@@ -151,7 +153,14 @@ class WorkflowService
       raise ApproverNotFound, "Department not assigned" unless dept
       head = dept.head_employee
       raise ApproverNotFound, "Department head not assigned" unless head
+      ensure_active_approver!(head.user, "department head")
       head.user
+    end
+
+    def ensure_active_approver!(user, label)
+      return if user&.status == "active"
+      raise ApproverNotFound,
+            "The configured #{label} is inactive or deactivated. Please assign a different one."
     end
 
     private
@@ -199,38 +208,93 @@ class WorkflowService
       when "send_back"
         prev_order = [ instance.current_step_order - 1, 1 ].max
         instance.update!(current_step_order: prev_order)
-        create_next_step_instance(instance, prev_order)
+        create_next_step_instance(instance, prev_order, for_send_back: true)
       when "skip"
         advance_workflow(instance)
       end
     end
 
-    def create_next_step_instance(instance, step_order)
+    def create_next_step_instance(instance, step_order, for_send_back: false)
       step = instance.workflow_definition.workflow_steps.find_by!(step_order: step_order)
 
-      if skip_step_for_senior_initiator?(step, instance)
-        WorkflowStepInstance.create!(
-          workflow_instance: instance,
-          workflow_step: step,
-          status: "skipped",
-          comments: "Auto-skipped: initiator already holds an equal or more senior role.",
-          acted_at: Time.current
-        )
+      # Send-back routes back to the original approver of that step.
+      # Skip-check and exclusion logic do not apply.
+      if for_send_back
+        assignee = previous_assignee_for(instance, step) || resolve_approver(step, instance)
+        return create_pending_step(instance, step, assignee)
+      end
+
+      skip_reason = should_skip?(step, instance)
+      if skip_reason
+        record_skipped_step(instance, step, skip_reason)
         advance_workflow(instance)
         return
       end
 
       assignee = resolve_approver(step, instance)
+      create_pending_step(instance, step, assignee)
+    end
 
+    def record_skipped_step(instance, step, reason)
+      WorkflowStepInstance.create!(
+        workflow_instance: instance,
+        workflow_step: step,
+        status: "skipped",
+        comments: reason,
+        acted_at: Time.current
+      )
+    end
+
+    # Returns a human-readable skip reason, or nil if step should be assigned.
+    def should_skip?(step, instance)
+      if skip_step_for_senior_initiator?(step, instance)
+        return "Auto-skipped: initiator already holds an equal or more senior role."
+      end
+
+      if step.approver_type == "reporting_manager" && initiator_has_no_manager?(instance)
+        return "Auto-skipped: initiator has no reporting manager assigned."
+      end
+
+      if step.approver_type == "department_head" && initiator_is_department_head?(instance)
+        return "Auto-skipped: initiator is the department head."
+      end
+
+      nil
+    end
+
+    def initiator_has_no_manager?(instance)
+      employee = Employee.find_by(user_id: instance.initiated_by_id)
+      return true unless employee
+      employee.reporting_manager_id.blank?
+    end
+
+    def initiator_is_department_head?(instance)
+      employee = Employee.find_by(user_id: instance.initiated_by_id)
+      return false unless employee&.department
+      employee.department.head_employee_id == employee.id
+    end
+
+    def create_pending_step(instance, step, assignee)
       step_instance = WorkflowStepInstance.create!(
         workflow_instance: instance,
         workflow_step: step,
         assigned_to: assignee,
         status: "pending"
       )
-
       notify_approver(instance, step_instance)
       step_instance
+    end
+
+    # Find the last non-pending assignee who acted on a step at this order.
+    # Used for send-back so we route to the original approver.
+    def previous_assignee_for(instance, step)
+      prior = instance.workflow_step_instances
+                      .where(workflow_step_id: step.id)
+                      .where.not(status: "pending")
+                      .where.not(assigned_to_id: nil)
+                      .order(created_at: :desc)
+                      .first
+      prior&.assigned_to
     end
 
     # Only applies to role-based steps. Reporting-manager and department-head
