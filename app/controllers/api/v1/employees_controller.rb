@@ -39,17 +39,11 @@ module Api
         employees = employees.where(location_id: params[:location_id]) if params[:location_id].present?
         employees = employees.where(designation_id: params[:designation_id]) if params[:designation_id].present?
 
-        # Pagination
-        page = [ params.fetch(:page, 1).to_i, 1 ].max
-        per_page = [ [ params.fetch(:per_page, 25).to_i, 1 ].max, 100 ].min
-        total = employees.count
-        employees = employees.order(:first_name, :last_name)
-                             .offset((page - 1) * per_page)
-                             .limit(per_page)
+        employees, pagination = paginate(employees.order(:first_name, :last_name))
 
         render_success(
           employees: employees.map { |e| EmployeeSerializer.directory(e) },
-          pagination: { page: page, per_page: per_page, total: total, total_pages: (total.to_f / per_page).ceil }
+          pagination: pagination
         )
       end
 

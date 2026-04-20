@@ -23,7 +23,11 @@ module Api
         requests = requests.where(status: params[:status]) if params[:status].present?
         requests = requests.for_employee(params[:employee_id]) if params[:employee_id].present?
 
-        render_success(leave_requests: requests.map { |r| LeaveRequestSerializer.basic(r) })
+        paged, pagination = paginate(requests)
+        render_success(
+          leave_requests: paged.map { |r| LeaveRequestSerializer.basic(r) },
+          pagination: pagination
+        )
       end
 
       def show

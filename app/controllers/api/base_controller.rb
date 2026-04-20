@@ -1,6 +1,7 @@
 module Api
   class BaseController < ApplicationController
     include Authorizable
+    include Paginatable
 
     rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
     rescue_from ActiveRecord::RecordInvalid, with: :render_unprocessable
