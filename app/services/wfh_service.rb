@@ -38,8 +38,45 @@ class WfhService
     end
 
     # ── Cancel ───────────────────────────────────────────────
+    # Mirrors LeaveService.cancel:
+    #   - pending → cancel + cancel workflow (shared concern)
+    #   - approved + future date → cancel + restore attendance work_mode
+    #   - approved + past/today → forbidden (employee already worked from home)
     def cancel(wfh_request:, reason: nil)
-      cancel_request(wfh_request, reason: reason)
+      case wfh_request.status
+      when "pending"
+        cancel_request(wfh_request, reason: reason)
+      when "approved"
+        cancel_approved(wfh_request, reason: reason)
+      else
+        raise WfhError, "Cannot cancel a #{wfh_request.status} WFH request"
+      end
+    end
+
+    def cancel_approved(wfh_request, reason:)
+      if wfh_request.date <= Date.current
+        raise WfhError,
+              "Cannot cancel a WFH that has already started. Contact HR if this needs adjustment."
+      end
+
+      ActiveRecord::Base.transaction do
+        wfh_request.update!(
+          status: "cancelled",
+          cancelled_at: Time.current,
+          cancellation_reason: reason
+        )
+
+        restore_attendance_work_mode(wfh_request)
+
+        NotificationService.notify(
+          user: wfh_request.employee.user,
+          title: "WFH cancelled",
+          body: "Your WFH request for #{wfh_request.date} has been cancelled.",
+          type: "workflow_complete",
+          reference_type: "WfhRequest",
+          reference_id: wfh_request.id
+        )
+      end
     end
 
     # ── Public: resolve policy for an employee ───────────────
@@ -54,6 +91,21 @@ class WfhService
         date: wfh_request.date,
         source: "request"
       )
+    end
+
+    # Reverse the work_mode change made by mark_wfh. Only acts on records
+    # that were stamped by THIS request (work_mode_source: "request"); leaves
+    # records modified by other paths (manual override, permanent WFH) untouched.
+    def restore_attendance_work_mode(wfh_request)
+      record = AttendanceRecord.find_by(
+        tenant: wfh_request.tenant,
+        employee: wfh_request.employee,
+        date: wfh_request.date
+      )
+      return unless record
+      return unless record.work_mode == "wfh" && record.work_mode_source == "request"
+
+      record.update!(work_mode: "office", work_mode_source: "auto")
     end
 
     private

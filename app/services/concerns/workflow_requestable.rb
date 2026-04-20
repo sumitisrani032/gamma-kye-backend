@@ -48,12 +48,30 @@ module WorkflowRequestable
     end
 
     # ── Cancel a pending request ─────────────────────────────
+    # Defends against drift between record.status and workflow.status:
+    #   - If the record says "pending" but the workflow already finished,
+    #     re-trigger the completion callback so the record syncs, then surface
+    #     a friendly error explaining the user can't cancel the resolved request.
     def cancel_request(record, reason: nil)
       raise error_class, "Only pending requests can be cancelled" unless record.status == "pending"
 
+      # Self-heal: workflow may have completed without the record sync (legacy
+      # data from before the entity_id-based callback fix).
+      if record.workflow_instance && record.workflow_instance.status.in?(%w[approved rejected])
+        on_workflow_complete(record.workflow_instance)
+        record.reload
+        raise error_class,
+              "This request was already #{record.status}. Refresh the page to see the latest status."
+      end
+
       ActiveRecord::Base.transaction do
         record.update!(status: "cancelled", cancelled_at: Time.current, cancellation_reason: reason)
-        WorkflowService.cancel(instance: record.workflow_instance) if record.workflow_instance
+        begin
+          WorkflowService.cancel(instance: record.workflow_instance) if record.workflow_instance
+        rescue WorkflowService::InvalidTransition => e
+          # Workflow finished between our check and the cancel call — same root cause.
+          raise error_class, e.message
+        end
       end
     end
 

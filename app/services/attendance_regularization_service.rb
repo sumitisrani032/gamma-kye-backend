@@ -43,6 +43,11 @@ class AttendanceRegularizationService
       regularization
     end
 
+    # ── Cancel ───────────────────────────────────────────────
+    def cancel(regularization:, reason: nil)
+      cancel_request(regularization, reason: reason)
+    end
+
     # ── Domain-specific: what happens after approval ─────────
     def after_approval(regularization)
       record = regularization.attendance_record

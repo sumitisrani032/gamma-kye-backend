@@ -44,20 +44,14 @@ module Api
         return render_error("Employee profile not found", status: :not_found) unless employee
 
         regularization = employee.attendance_regularizations.find(params[:id])
-
-        unless regularization.status == "pending"
-          return render_error("Only pending regularizations can be cancelled", status: :unprocessable_entity)
-        end
-
-        regularization.update!(status: "cancelled")
-        if regularization.workflow_instance
-          WorkflowService.cancel(instance: regularization.workflow_instance)
-        end
+        AttendanceRegularizationService.cancel(regularization: regularization, reason: params[:reason])
 
         render_success(
           message: "Regularization cancelled",
           regularization: AttendanceRegularizationSerializer.basic(regularization.reload)
         )
+      rescue AttendanceRegularizationService::RegularizationError => e
+        render_error(e.message, status: :unprocessable_entity)
       end
     end
   end

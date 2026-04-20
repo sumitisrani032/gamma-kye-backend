@@ -68,9 +68,16 @@ class WorkflowService
       step_instance.workflow_instance.reload
     end
 
-    # Cancel an active workflow
+    # Cancel an active workflow.
+    # Idempotent: if already cancelled, no-op. If already approved/rejected, raises
+    # so callers can surface a clean 422 explaining the state mismatch.
     def cancel(instance:)
-      raise InvalidTransition, "Cannot cancel a completed workflow" if instance.completed?
+      return instance if instance.status == "cancelled"
+
+      if instance.status.in?(%w[approved rejected])
+        raise InvalidTransition,
+              "This workflow has already been #{instance.status} and cannot be cancelled."
+      end
 
       ActiveRecord::Base.transaction do
         instance.workflow_step_instances.pending.update_all(status: "skipped")
@@ -78,6 +85,8 @@ class WorkflowService
 
         audit_workflow_action(instance, "cancel_workflow", user: Current.user)
       end
+
+      instance
     end
 
     def audit_workflow_action(instance, action, user:, step: nil, comments: nil)
