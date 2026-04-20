@@ -1,5 +1,7 @@
 class UserSerializer
   def self.basic(user)
+    return nil unless user
+
     {
       id: user.id,
       email: user.email,
