@@ -4,6 +4,7 @@ class RoleSerializer
       id: role.id,
       name: role.name,
       description: role.description,
+      rank: role.rank,
       is_system_role: role.is_system_role,
       users_count: role.user_roles.size,
       permissions_count: role.role_permissions.size,

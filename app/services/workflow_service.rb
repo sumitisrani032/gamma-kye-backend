@@ -137,9 +137,19 @@ class WorkflowService
 
     def resolve_role_approver(step, instance, excluded_ids)
       role_name = step.approver_type.sub("role:", "")
+
+      # Distinguish "role doesn't exist at all" from "role exists but no eligible user".
+      # Different root causes, different remediation by HR.
+      role = Role.find_by(tenant_id: instance.tenant_id, name: role_name)
+      unless role
+        raise ApproverNotFound,
+              "Workflow references role '#{role_name}' which does not exist in this tenant. " \
+              "Either create the role or update the workflow step to use an existing role."
+      end
+
       user = User.active
                  .joins(:roles)
-                 .where(roles: { name: role_name, tenant_id: instance.tenant_id })
+                 .where(roles: { id: role.id })
                  .where.not(id: excluded_ids)
                  .first
       unless user

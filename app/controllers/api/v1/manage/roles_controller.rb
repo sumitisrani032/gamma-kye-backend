@@ -37,7 +37,14 @@ module Api
 
         def update
           return if guard_system_role!("update")
+
+          # System roles have ranks managed by RbacSeedService and must not be
+          # overwritten here. For custom roles, the tenant controls the rank.
           @role.update!(role_params)
+
+          # Role rank or permission changes can affect workflow skip decisions,
+          # so invalidate permission cache for all users holding this role.
+          @role.users.each { |u| AuthorizationService.invalidate_cache(u) }
 
           render_success(
             message: "Role updated",
@@ -76,7 +83,7 @@ module Api
         end
 
         def role_params
-          params.require(:role).permit(:name, :description)
+          params.require(:role).permit(:name, :description, :rank)
         end
 
         def guard_system_role!(action)
