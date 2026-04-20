@@ -13,7 +13,9 @@ class AttendanceService
     # ── Clock In (starts a new session) ──────────────────────
     def clock_in(employee:, timestamp: Time.current, source: "web", work_mode: nil)
       shift = employee.current_shift
-      raise AttendanceError, "No shift assigned. Contact HR to assign a work shift." unless shift
+      if shift.nil? && !employee.permanent_wfh?
+        raise AttendanceError, "No shift assigned. Contact HR to assign a work shift."
+      end
 
       record = find_or_create_record(employee, timestamp.to_date)
 
@@ -44,11 +46,13 @@ class AttendanceService
       # Update daily record with first clock-in info
       if is_first_session
         record.clock_in = timestamp
-        shift_start = timestamp.change(hour: shift.start_time.hour, min: shift.start_time.min)
-        grace_end = shift_start + shift.grace_minutes.minutes
-        if timestamp > grace_end
-          record.is_late = true
-          record.late_minutes = ((timestamp - shift_start) / 60).round
+        if shift
+          shift_start = timestamp.change(hour: shift.start_time.hour, min: shift.start_time.min)
+          grace_end = shift_start + shift.grace_minutes.minutes
+          if timestamp > grace_end
+            record.is_late = true
+            record.late_minutes = ((timestamp - shift_start) / 60).round
+          end
         end
         record.save!
       end
@@ -58,9 +62,19 @@ class AttendanceService
 
     # ── Clock Out (closes current open session) ──────────────
     def clock_out(employee:, timestamp: Time.current)
-      record = AttendanceRecord.find_by!(employee: employee, date: timestamp.to_date)
-      open_session = record.sessions.open.first
+      # Find the open session directly, don't rely on clock-out timestamp's date.
+      # A night-shift worker who clocked in at 11pm yesterday and clocks out at
+      # 1am today would not be found by date = Date.current.
+      open_session = AttendanceSession
+                       .joins(:attendance_record)
+                       .where(attendance_records: { employee_id: employee.id, tenant_id: Current.tenant&.id })
+                       .where(clock_out: nil)
+                       .order(clock_in: :desc)
+                       .first
+
       raise AttendanceError, "Not clocked in. No active session to close." unless open_session
+
+      record = open_session.attendance_record
 
       # Close the session
       open_session.update!(

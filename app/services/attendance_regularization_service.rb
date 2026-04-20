@@ -11,8 +11,16 @@ class AttendanceRegularizationService
     def record_class     = AttendanceRegularization
     def record_label(r)  = "regularization request for #{r.attendance_record.date}"
 
+    # Statuses that must not be overwritten by regularization.
+    # On-leave, holiday, weekly-off, comp-off are protected system states.
+    PROTECTED_STATUSES = %w[on_leave holiday weekly_off comp_off].freeze
+    REGULARIZABLE_STATUSES = %w[absent present half_day].freeze
+
     # ── Request regularization ───────────────────────────────
     def request(employee:, attendance_record:, clock_in:, clock_out:, reason:)
+      validate_record_is_regularizable!(attendance_record)
+      validate_times!(clock_in, clock_out)
+
       regularization = nil
 
       ActiveRecord::Base.transaction do
@@ -37,6 +45,15 @@ class AttendanceRegularizationService
     # ── Domain-specific: what happens after approval ─────────
     def after_approval(regularization)
       record = regularization.attendance_record
+
+      # Re-check — status may have changed between request and approval (e.g.,
+      # HR marked the day as holiday/on_leave after the request was submitted).
+      if PROTECTED_STATUSES.include?(record.status)
+        raise RegularizationError,
+              "Cannot regularize attendance: the day is now marked as #{record.status.humanize}. " \
+              "Regularization is rejected to preserve leave/holiday records."
+      end
+
       record.update!(
         clock_in: regularization.requested_clock_in,
         clock_out: regularization.requested_clock_out,
@@ -44,6 +61,27 @@ class AttendanceRegularizationService
         status: "regularized"
       )
       record.compute_hours!
+    end
+
+    private
+
+    def validate_record_is_regularizable!(record)
+      if PROTECTED_STATUSES.include?(record.status)
+        raise RegularizationError,
+              "Cannot regularize a day marked as #{record.status.humanize}. " \
+              "Apply for leave cancellation or contact HR if this is incorrect."
+      end
+
+      unless REGULARIZABLE_STATUSES.include?(record.status) || record.status == "regularized"
+        raise RegularizationError,
+              "This day's status (#{record.status}) is not eligible for regularization."
+      end
+    end
+
+    def validate_times!(clock_in, clock_out)
+      raise RegularizationError, "Clock-in time is required" if clock_in.blank?
+      raise RegularizationError, "Clock-out time is required" if clock_out.blank?
+      raise RegularizationError, "Clock-out must be after clock-in" if clock_out <= clock_in
     end
   end
 end
