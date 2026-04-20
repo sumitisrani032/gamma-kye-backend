@@ -177,11 +177,20 @@ class WorkflowService
       "wfh_request" => ->(instance) { WfhService.on_workflow_complete(instance) }
     }.freeze
 
+    # Callback errors MUST propagate. The outer transaction in approve_step /
+    # reject_step depends on this to roll back the workflow status update when
+    # a side effect (balance deduction, attendance marking) fails. Silencing
+    # errors here produces workflows marked "approved" with no side effects.
     def trigger_entity_callback(instance)
       callback = ENTITY_CALLBACKS[instance.entity_type]
-      callback&.call(instance)
-    rescue => e
-      Rails.logger.error("Workflow callback failed for #{instance.entity_type}: #{e.message}")
+      return unless callback
+
+      begin
+        callback.call(instance)
+      rescue => e
+        Rails.logger.error("Workflow callback failed for #{instance.entity_type} (#{instance.id}): #{e.class}: #{e.message}")
+        raise
+      end
     end
 
     def advance_workflow(instance)
