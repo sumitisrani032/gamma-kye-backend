@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_20_130001) do
+ActiveRecord::Schema[8.1].define(version: 2026_04_20_140001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -840,7 +840,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_20_130001) do
     t.index ["date"], name: "index_wfh_requests_on_date"
     t.index ["employee_id"], name: "index_wfh_requests_on_employee_id"
     t.index ["status"], name: "index_wfh_requests_on_status"
-    t.index ["tenant_id", "employee_id", "date"], name: "idx_wfh_requests_unique", unique: true
+    t.index ["tenant_id", "employee_id", "date"], name: "idx_wfh_requests_active_unique", unique: true, where: "((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying])::text[]))"
     t.index ["tenant_id"], name: "index_wfh_requests_on_tenant_id"
     t.index ["wfh_policy_id"], name: "index_wfh_requests_on_wfh_policy_id"
     t.index ["workflow_instance_id"], name: "index_wfh_requests_on_workflow_instance_id"

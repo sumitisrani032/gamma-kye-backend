@@ -7,6 +7,15 @@ module Api
 
         records = employee.attendance_records.order(date: :desc)
         records = records.for_month(params[:year].to_i, params[:month].to_i) if params[:year].present? && params[:month].present?
+
+        # Attendance log is a historical view: only show past + today by default.
+        # Future-dated rows exist only as side effects of approved leave/WFH and
+        # belong on the calendar, not the attendance log. Opt in with ?include_future=true
+        # for cases that need them (e.g. admin reports).
+        unless params[:include_future] == "true"
+          records = records.where("date <= ?", Date.current)
+        end
+
         records = records.limit(params.fetch(:limit, 31).to_i)
 
         render_success(attendance_records: records.map { |r| AttendanceRecordSerializer.basic(r) })

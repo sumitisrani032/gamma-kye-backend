@@ -7,7 +7,15 @@ class WfhRequest < ApplicationRecord
   belongs_to :wfh_policy, optional: true
   belongs_to :workflow_instance, optional: true
 
-  validates :date, presence: true, uniqueness: { scope: [ :tenant_id, :employee_id ] }
+  # Uniqueness is scoped to ACTIVE statuses only — once a request is cancelled
+  # or rejected, the date frees up for re-application. Mirrors the partial DB
+  # index in 20260420140001_make_wfh_uniqueness_partial.
+  validates :date, presence: true,
+            uniqueness: {
+              scope: [ :tenant_id, :employee_id ],
+              conditions: -> { where(status: %w[pending approved]) },
+              message: "already has an active WFH request"
+            }
   validates :status, presence: true, inclusion: { in: STATUSES }
 
   scope :active, -> { where(status: %w[pending approved]) }
